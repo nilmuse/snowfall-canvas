@@ -38,6 +38,7 @@ const TWO_PI = Math.PI * 2;
 const SIN_TABLE_SIZE = 2048;
 const SIN_TABLE = new Float32Array(SIN_TABLE_SIZE);
 const CIRCLE_SIZE_THRESHOLD = 2;
+const MAX_PARTICLES = 10000;
 
 for (let i = 0; i < SIN_TABLE_SIZE; i += 1) {
   SIN_TABLE[i] = Math.sin((i / SIN_TABLE_SIZE) * TWO_PI);
@@ -45,20 +46,61 @@ for (let i = 0; i < SIN_TABLE_SIZE; i += 1) {
 
 const interpolateRange = ([min, max]: Range, factor: number): number => min + (max - min) * factor;
 
-const resolveElementById = <T extends HTMLElement>(id: string, kind: string): T => {
-  const el = document.getElementById(id);
-
-  if (!el) {
-    throw new Error(`${kind} not found: ${id}`);
+const finiteNumber = (value: number, name: string): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new TypeError(`${name} must be a finite number`);
   }
+  if (Math.abs(value) > Number.MAX_SAFE_INTEGER) {
+    throw new RangeError(`${name} exceeds safe numeric limits`);
+  }
+  return value;
+};
 
-  return el as T;
+const normalizeCount = (value: number, name: string): number => {
+  const count = Math.max(0, Math.floor(finiteNumber(value, name)));
+  if (name === 'maxParticles' && count > MAX_PARTICLES) {
+    throw new RangeError(`maxParticles must not exceed ${MAX_PARTICLES}`);
+  }
+  return count;
+};
+
+const normalizeConfig = (input: SnowConfigInput = {}): SnowConfig => {
+  const config = { ...defaultConfig };
+  for (const key of Object.keys(defaultConfig) as (keyof SnowConfig)[]) {
+    const value = input[key];
+    if (value !== undefined) Object.assign(config, { [key]: value });
+  }
+  config.amount = normalizeCount(config.amount, 'amount');
+  config.maxParticles = normalizeCount(config.maxParticles, 'maxParticles');
+  if (finiteNumber(config.dprCap, 'dprCap') <= 0) throw new RangeError('dprCap must be > 0');
+  if (typeof config.color !== 'string') throw new TypeError('color must be a string');
+  for (const key of ['size', 'swingSpeed', 'fallSpeed', 'amplitude'] as const) {
+    const range = config[key];
+    if (!Array.isArray(range) || range.length !== 2) {
+      throw new TypeError(`${key} must contain exactly two numbers`);
+    }
+    const min = finiteNumber(range[0], key);
+    const max = finiteNumber(range[1], key);
+    if (
+      min > max ||
+      max - min > Number.MAX_SAFE_INTEGER ||
+      ((key === 'size' || key === 'fallSpeed') && min < 0)
+    ) {
+      throw new RangeError(`Invalid ${key} range`);
+    }
+    config[key] = [min, max];
+  }
+  return config;
 };
 
 const resolveElement = <T extends HTMLElement>(elOrId: T | string, kind: string): T => {
-  if (typeof elOrId === 'string') return resolveElementById<T>(elOrId, kind);
-
-  return elOrId;
+  const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+  const view = el?.ownerDocument?.defaultView;
+  const Constructor = kind === 'Canvas' ? view?.HTMLCanvasElement : view?.HTMLElement;
+  if (!Constructor || !(el instanceof Constructor)) {
+    throw new TypeError(`${kind} must be a ${kind === 'Canvas' ? 'canvas' : 'HTML'} element`);
+  }
+  return el as T;
 };
 
 export class SnowfallCanvas {
@@ -68,6 +110,9 @@ export class SnowfallCanvas {
   private readonly container: HTMLElement;
 
   private running = false;
+  private wantsToRun = false;
+  private initialized = false;
+  private destroyed = false;
   private rafId: number | null = null;
   private lastTime = 0;
 
@@ -76,7 +121,7 @@ export class SnowfallCanvas {
   private dpr = 1;
 
   private resizeObserver: ResizeObserver | null = null;
-  private resizeQueued = false;
+  private resizeRafId: number | null = null;
   private fallbackResizeAttached = false;
 
   private particleCount = 0;
@@ -90,7 +135,6 @@ export class SnowfallCanvas {
   private velY: Float32Array = new Float32Array(0);
 
   private visibilityHandlerAttached = false;
-  private autoPausedByVisibility = false;
   private frameTimeAvg = 16;
   private perfCooldownFrames = 0;
   private dprOverride: number | null = null;
@@ -106,25 +150,43 @@ export class SnowfallCanvas {
     if (!ctx) throw new Error('2D context is not supported');
 
     this.ctx = ctx;
-    this.config = { ...defaultConfig, ...(options.config ?? {}) };
+    this.config = normalizeConfig(options.config);
   }
 
   init(): void {
+    if (this.destroyed || this.initialized) return;
+    this.initialized = true;
     this.resizeToContainer();
     this.setupResizeWatcher();
     this.setupVisibilityWatcher();
   }
 
   start(): void {
-    if (this.running) return;
+    if (this.destroyed) return;
+    this.init();
+    this.wantsToRun = true;
+    this.syncRunning();
+  }
 
-    this.running = true;
-    this.lastTime = performance.now();
-
-    this.loop(this.lastTime);
+  private syncRunning(): void {
+    if (this.destroyed) return;
+    const shouldRun = this.wantsToRun && document.visibilityState !== 'hidden';
+    if (!shouldRun) this.pause();
+    else if (!this.running) {
+      this.running = true;
+      this.frameTimeAvg = 16;
+      this.lastTime = performance.now();
+      this.loop(this.lastTime);
+    }
   }
 
   stop(): void {
+    if (this.destroyed) return;
+    this.wantsToRun = false;
+    this.pause();
+  }
+
+  private pause(): void {
     this.running = false;
 
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
@@ -133,7 +195,11 @@ export class SnowfallCanvas {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
     this.stop();
+    this.destroyed = true;
+    if (this.resizeRafId !== null) cancelAnimationFrame(this.resizeRafId);
+    this.resizeRafId = null;
 
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
@@ -154,7 +220,8 @@ export class SnowfallCanvas {
   }
 
   setAmount(amount: number): void {
-    const next = Math.max(0, Math.floor(amount));
+    if (this.destroyed) return;
+    const next = normalizeCount(amount, 'amount');
 
     this.config = { ...this.config, amount: next };
 
@@ -164,7 +231,8 @@ export class SnowfallCanvas {
   }
 
   setMaxParticles(max: number): void {
-    const capped = Math.max(0, Math.floor(max));
+    if (this.destroyed) return;
+    const capped = normalizeCount(max, 'maxParticles');
 
     this.config = { ...this.config, maxParticles: capped };
 
@@ -178,7 +246,7 @@ export class SnowfallCanvas {
   }
 
   private loop = (t: number): void => {
-    if (!this.running) return;
+    if (this.destroyed || !this.running) return;
 
     const frameMs = t - this.lastTime;
     const dt = Math.min(0.05, frameMs / 1000);
@@ -255,7 +323,7 @@ export class SnowfallCanvas {
       posY[i] += velY[i] * dt;
       dx[i] += velX[i] * dt;
 
-      if (dx[i] > TWO_PI) dx[i] -= TWO_PI;
+      dx[i] %= TWO_PI;
 
       posX[i] = originX[i] + amp[i] * this.fastSin(dx[i]);
 
@@ -337,20 +405,7 @@ export class SnowfallCanvas {
   }
 
   private handleVisibilityChange = (): void => {
-    if (document.visibilityState === 'hidden') {
-      if (this.running) {
-        this.autoPausedByVisibility = true;
-        this.stop();
-      }
-
-      return;
-    }
-
-    if (this.autoPausedByVisibility) {
-      this.autoPausedByVisibility = false;
-
-      this.start();
-    }
+    this.syncRunning();
   };
 
   private maybeAdjustPerformance(): void {
@@ -384,12 +439,10 @@ export class SnowfallCanvas {
   }
 
   private queueResize = (): void => {
-    if (this.resizeQueued) return;
-
-    this.resizeQueued = true;
-
-    requestAnimationFrame(() => {
-      this.resizeQueued = false;
+    if (this.destroyed || this.resizeRafId !== null) return;
+    this.resizeRafId = requestAnimationFrame(() => {
+      this.resizeRafId = null;
+      if (this.destroyed) return;
       this.resizeToContainer();
     });
   };
@@ -397,6 +450,8 @@ export class SnowfallCanvas {
   private resizeToContainer(): void {
     const cssWidth = this.container.clientWidth;
     const cssHeight = this.container.clientHeight;
+    if (cssWidth === this.width && cssHeight === this.height && this.getTargetDpr() === this.dpr)
+      return;
 
     if (cssWidth <= 0 || cssHeight <= 0) {
       this.applyResize(1, 1, 0);
@@ -422,10 +477,15 @@ export class SnowfallCanvas {
     this.height = normalizedHeight;
     this.dpr = dpr;
 
-    this.canvas.width = Math.floor(this.width * this.dpr);
-    this.canvas.height = Math.floor(this.height * this.dpr);
-
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const physicalWidth = Math.max(1, Math.floor(this.width * this.dpr));
+    const physicalHeight = Math.max(1, Math.floor(this.height * this.dpr));
+    const reset = this.canvas.width !== physicalWidth || this.canvas.height !== physicalHeight;
+    if (this.canvas.width !== physicalWidth) this.canvas.width = physicalWidth;
+    if (this.canvas.height !== physicalHeight) this.canvas.height = physicalHeight;
+    if (reset || dimensionsChanged) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.ctx.fillStyle = this.config.color;
+    }
 
     if (count > 0 && (dimensionsChanged || count !== this.particleCount)) {
       this.reseedParticles(count);

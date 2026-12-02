@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
+import { dom } from './fixtures.mjs';
 
 const expectedArtifacts = [
   'dist/index.js',
@@ -29,7 +30,7 @@ test('public CJS API can be imported', async () => {
   assert.equal(typeof mod.defaultConfig, 'object');
 });
 
-test('renders large foreground particles as circles without discrete opacity layers', async () => {
+test('renders large foreground particles as circles without discrete opacity layers', async (t) => {
   const { SnowfallCanvas } = await import('../dist/index.js');
   const originalRandom = Math.random;
   const depths = [0, 0.5, 0.99];
@@ -49,21 +50,10 @@ test('renders large foreground particles as circles without discrete opacity lay
       circles.push(radius);
     },
   };
-  const canvas = { getContext: () => ctx };
-  const container = { clientWidth: 1920, clientHeight: 1080 };
+  const env = dom(t);
+  env.canvas.ctx = ctx;
+  const { canvas, container } = env;
 
-  globalThis.window = { devicePixelRatio: 1, addEventListener() {}, removeEventListener() {} };
-  globalThis.document = {
-    visibilityState: 'visible',
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  globalThis.ResizeObserver = class {
-    observe() {}
-    disconnect() {}
-  };
-  globalThis.requestAnimationFrame = () => 1;
-  globalThis.cancelAnimationFrame = () => {};
   Math.random = () => {
     const call = randomCall;
 
@@ -88,10 +78,5 @@ test('renders large foreground particles as circles without discrete opacity lay
   } finally {
     snow.destroy();
     Math.random = originalRandom;
-    delete globalThis.window;
-    delete globalThis.document;
-    delete globalThis.ResizeObserver;
-    delete globalThis.requestAnimationFrame;
-    delete globalThis.cancelAnimationFrame;
   }
 });

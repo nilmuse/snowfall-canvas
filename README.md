@@ -60,6 +60,18 @@ snow.start();
 
 The canvas fills with falling snow. Call `snow.destroy()` before removing the container or canvas.
 
+`start()` initializes lazily. Repeated lifecycle calls are safe. `stop()` keeps the last frame;
+hidden tabs pause automatically, while a manual stop stays stopped. `destroy()` is terminal:
+all subsequent methods do nothing. Create a new instance to start again.
+
+Configuration values set to `undefined` use the defaults. Counts are floored and negative
+counts become zero. Invalid numbers/ranges throw before changing instance state. Ranges
+contain exactly two finite ordered numbers; `size` and `fallSpeed` cannot be negative.
+`dprCap` must be positive. `maxParticles` above 10,000 throws `RangeError` (after flooring).
+This protective ceiling is an engineering choice, not a performance guarantee.
+Each instance copies its ranges; changing the mutable `defaultConfig` affects future instances.
+An unchanged resize preserves the buffer; a real buffer resize may clear a stopped image.
+
 ## API
 
 The package exports the `SnowfallCanvas` class and `defaultConfig`:

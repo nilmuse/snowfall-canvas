@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { chromium, firefox, webkit } from 'playwright';
+
+const source = readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8');
+const browsers = { chromium, firefox, webkit };
+
+for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
+  test(`real canvas lifecycle and resize (${name})`, async () => {
+    const browser = await browsers[name].launch({
+      channel: process.env.BROWSER_CHANNEL || undefined,
+    });
+    try {
+      const page = await browser.newPage();
+      const result = await page.evaluate(async (source) => {
+        const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+        const { SnowfallCanvas } = await import(url);
+        URL.revokeObjectURL(url);
+        const container = document.createElement('div');
+        container.style.cssText = 'width:100px;height:100px';
+        const canvas = document.createElement('canvas');
+        container.append(canvas);
+        document.body.append(container);
+        const snow = new SnowfallCanvas({ canvas, container, config: { amount: 0 } });
+        snow.init();
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f00';
+        ctx.fillRect(5, 5, 1, 1);
+        const before = [...ctx.getImageData(5, 5, 1, 1).data];
+        snow.requestResize();
+        await new Promise(requestAnimationFrame);
+        const after = [...ctx.getImageData(5, 5, 1, 1).data];
+        container.style.width = '120px';
+        snow.requestResize();
+        await new Promise(requestAnimationFrame);
+        const transform = ctx.getTransform().a;
+        const resized = canvas.width;
+        container.style.width = '150px';
+        snow.requestResize();
+        snow.destroy();
+        await new Promise(requestAnimationFrame);
+        const destroyedSize = canvas.width;
+        let rejected = false;
+        try {
+          new SnowfallCanvas({ canvas: container, container });
+        } catch {
+          rejected = true;
+        }
+        const iframe = document.createElement('iframe');
+        const loaded = new Promise((resolve) => {
+          iframe.onload = resolve;
+        });
+        iframe.srcdoc = '<div><canvas></canvas></div>';
+        document.body.append(iframe);
+        await loaded;
+        const foreign = new SnowfallCanvas({
+          canvas: iframe.contentDocument.querySelector('canvas'),
+          container: iframe.contentDocument.querySelector('div'),
+        });
+        foreign.start();
+        foreign.destroy();
+        iframe.remove();
+        return {
+          before,
+          after,
+          transform,
+          resized,
+          destroyedSize,
+          rejected,
+          dpr: Math.min(devicePixelRatio, 2),
+        };
+      }, source);
+      assert.deepEqual(result.before, [255, 0, 0, 255]);
+      assert.deepEqual(result.after, result.before);
+      assert.equal(result.transform, result.dpr);
+      assert.equal(result.resized, Math.floor(120 * result.dpr));
+      assert.equal(result.destroyedSize, result.resized);
+      assert.equal(result.rejected, true);
+    } finally {
+      await browser.close();
+    }
+  });
+}
