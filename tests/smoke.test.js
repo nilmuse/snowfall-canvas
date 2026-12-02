@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { dom } from './fixtures.mjs';
 
 const expectedArtifacts = [
@@ -14,6 +16,10 @@ test('dist artifacts exist', () => {
   for (const artifact of expectedArtifacts) {
     assert.equal(existsSync(artifact), true, `${artifact} should exist`);
   }
+  assert.ok(
+    gzipSync(readFileSync('dist/index.js')).length <= 5120,
+    'ESM gzip must stay within 5 KiB',
+  );
 });
 
 test('public ESM API exports SnowfallCanvas and defaultConfig', async () => {
@@ -23,8 +29,8 @@ test('public ESM API exports SnowfallCanvas and defaultConfig', async () => {
   assert.equal(typeof mod.defaultConfig, 'object');
 });
 
-test('public CJS API can be imported', async () => {
-  const mod = await import('../dist/index.cjs');
+test('public CJS API supports actual require without DOM', () => {
+  const mod = createRequire(import.meta.url)('../dist/index.cjs');
 
   assert.equal(typeof mod.SnowfallCanvas, 'function');
   assert.equal(typeof mod.defaultConfig, 'object');

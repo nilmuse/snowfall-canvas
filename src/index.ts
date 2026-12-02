@@ -9,7 +9,8 @@ export interface SnowConfig {
   color: string;
   dprCap: number;
   maxParticles: number;
-  adaptivePerformance: boolean;
+  adaptivePerformance?: boolean;
+  respectReducedMotion?: boolean;
 }
 
 export type SnowConfigInput = Partial<SnowConfig>;
@@ -30,6 +31,7 @@ export const defaultConfig: SnowConfig = {
   color: 'rgb(225,225,225)',
   dprCap: 2,
   adaptivePerformance: true,
+  respectReducedMotion: true,
 };
 
 const rand = (min: number, max: number): number => Math.random() * (max - min) + min;
@@ -78,8 +80,9 @@ const normalizeConfig = (input: SnowConfigInput = {}): SnowConfig => {
   config.maxParticles = normalizeCount(config.maxParticles, 'maxParticles');
   if (finiteNumber(config.dprCap, 'dprCap') <= 0) throw new RangeError('dprCap must be > 0');
   if (typeof config.color !== 'string') throw new TypeError('color must be a string');
-  if (typeof config.adaptivePerformance !== 'boolean')
-    throw new TypeError('adaptivePerformance must be boolean');
+  for (const key of ['adaptivePerformance', 'respectReducedMotion'] as const) {
+    if (typeof config[key] !== 'boolean') throw new TypeError(`${key} must be boolean`);
+  }
   for (const key of ['size', 'swingSpeed', 'fallSpeed', 'amplitude'] as const) {
     const range = config[key];
     if (!Array.isArray(range) || range.length !== 2) {
@@ -147,6 +150,9 @@ export class SnowfallCanvas {
   private particleBudget: number | null = null;
   private dprQuery: MediaQueryList | null = null;
   private contextLost = false;
+  private motionQuery: MediaQueryList | null = null;
+  private intersectionObserver: IntersectionObserver | null = null;
+  private inViewport = true;
 
   private config: SnowConfig;
 
@@ -169,6 +175,18 @@ export class SnowfallCanvas {
     this.setupResizeWatcher();
     this.setupVisibilityWatcher();
     this.setupDprWatcher();
+    if (this.config.respectReducedMotion) {
+      this.motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+      this.motionQuery?.addEventListener('change', this.handleVisibilityChange);
+    }
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.intersectionObserver = new IntersectionObserver((entries) => {
+        if (this.destroyed) return;
+        this.inViewport = entries[entries.length - 1]?.isIntersecting ?? true;
+        this.syncRunning();
+      });
+      this.intersectionObserver.observe(this.container);
+    }
     this.canvas.addEventListener('contextlost', this.handleContextLost);
     this.canvas.addEventListener('contextrestored', this.handleContextRestored);
   }
@@ -185,6 +203,8 @@ export class SnowfallCanvas {
     const shouldRun =
       this.wantsToRun &&
       !this.contextLost &&
+      !this.motionQuery?.matches &&
+      this.inViewport &&
       this.width > 0 &&
       this.height > 0 &&
       this.particleCount > 0 &&
@@ -221,6 +241,10 @@ export class SnowfallCanvas {
     this.resizeRafId = null;
     this.dprQuery?.removeEventListener('change', this.handleDprChange);
     this.dprQuery = null;
+    this.motionQuery?.removeEventListener('change', this.handleVisibilityChange);
+    this.motionQuery = null;
+    this.intersectionObserver?.disconnect();
+    this.intersectionObserver = null;
     this.canvas.removeEventListener('contextlost', this.handleContextLost);
     this.canvas.removeEventListener('contextrestored', this.handleContextRestored);
 

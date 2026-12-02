@@ -230,3 +230,16 @@ if `start()` is still requested. Setting count to zero clears the image. A lost 
 suspends rendering until restoration. Surviving particles keep their motion across quality
 changes; positions scale with a true layout resize. Particle storage is retained for reuse
 (up to 320,000 bytes for the eight arrays) and released by `destroy()`.
+
+Reduced motion is respected by default and tracked live. Set `respectReducedMotion: false`
+only when the user has explicitly chosen animation. Offscreen containers pause when
+IntersectionObserver is available; without it, visibility/size/count pauses still work.
+The library exclusively owns its canvas buffer and 2D context; use a separate canvas for other drawing.
+Imports are SSR-safe; construct after mount and destroy in cleanup. `start()` resumes only
+when all automatic pause reasons are cleared. No `setConfig`/stats API is needed for the existing use case.
+
+Development uses Node 22/24/26 in CI; the published runtime floor remains Node 20.19
+for compatibility (Node 20 is EOL). `npm run verify` also installs the packed package in
+an isolated temporary consumer. `npm run test:browser` runs Chromium by default;
+`BROWSERS=chromium,firefox,webkit npm run test:browser` uses all three engines.
+The release workflow pins npm 11.16.0 and verifies once before publish; no release was made.

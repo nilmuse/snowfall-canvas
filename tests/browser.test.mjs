@@ -16,6 +16,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       const result = await page.evaluate(async (source) => {
         const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
         const { SnowfallCanvas } = await import(url);
+        window.SnowfallCanvas = SnowfallCanvas;
         URL.revokeObjectURL(url);
         const container = document.createElement('div');
         container.style.cssText = 'width:100px;height:100px';
@@ -77,6 +78,35 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       assert.equal(result.resized, Math.floor(120 * result.dpr));
       assert.equal(result.destroyedSize, result.resized);
       assert.equal(result.rejected, true);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(
+        await page.evaluate(() => {
+          const container = document.createElement('div');
+          container.style.cssText = 'position:fixed;top:0;width:300px;height:300px';
+          const canvas = document.createElement('canvas');
+          container.append(canvas);
+          document.body.append(container);
+          window.snow = new window.SnowfallCanvas({ canvas, container });
+          window.snow.start();
+          return window.snow.running;
+        }),
+        false,
+      );
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.waitForFunction(() => window.snow.running);
+      await page.evaluate(() => {
+        window.snow.container.style.top = '2000px';
+      });
+      await page.waitForFunction(() => !window.snow.running);
+      await page.evaluate(() => {
+        window.snow.stop();
+        window.snow.container.style.top = '0';
+      });
+      await page.waitForFunction(() => window.snow.inViewport);
+      assert.equal(await page.evaluate(() => window.snow.running), false);
+      await page.evaluate(() => {
+        window.snow.destroy();
+      });
     } finally {
       await browser.close();
     }
