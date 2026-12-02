@@ -20,3 +20,9 @@ dist/
 .env
 .env.development
 .env.production
+
+# Local working documentation (never commit or publish)
+AGENTS.md
+AUDIT.md
+HANDOFF.md
+PROGRESS.md
