@@ -146,6 +146,14 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       );
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.waitForFunction(() => window.snow.running);
+      const contextLoss = await page.evaluate(() => {
+        const event = new Event('contextlost', { cancelable: true });
+        const dispatched = window.snow.canvas.dispatchEvent(event);
+        const paused = !window.snow.running;
+        window.snow.canvas.dispatchEvent(new Event('contextrestored'));
+        return { dispatched, paused, defaultPrevented: event.defaultPrevented };
+      });
+      assert.deepEqual(contextLoss, { dispatched: true, paused: true, defaultPrevented: false });
       await page.evaluate(() => {
         window.snow.container.style.top = '2000px';
       });

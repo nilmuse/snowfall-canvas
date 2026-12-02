@@ -222,7 +222,7 @@ test('same resize after adaptation preserves reduced count and positions', (t) =
   env.cleanup.push(() => snow.destroy());
   snow.init();
   snow.frameTimeAvg = 30;
-  snow.maybeAdjustPerformance();
+  snow.maybeAdjustPerformance(2000);
   const count = snow.particleCount;
   const positions = snow.posY.slice();
   snow.requestResize();

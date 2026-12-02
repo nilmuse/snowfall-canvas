@@ -46,6 +46,57 @@ test('adaptation can be disabled and never raises a small count or DPR', (t) => 
   assert.equal(small.dpr, 0.5);
 });
 
+test('adaptation never grows a small count when reducing DPR', (t) => {
+  const env = dom(t);
+  env.window.devicePixelRatio = 2;
+  const snow = create(env, { amount: 100 });
+  snow.init();
+  assert.equal(snow.particleCount, 50);
+  const positions = snow.posY.slice();
+  snow.frameTimeAvg = 30;
+  snow.maybeAdjustPerformance(2000);
+  assert.equal(snow.dpr, 1.25);
+  assert.equal(snow.particleCount, 50);
+  assert.deepEqual(snow.posY, positions);
+  env.container.clientWidth += 100;
+  snow.requestResize();
+  env.flush();
+  snow.setAmount(100);
+  assert.equal(snow.particleCount, 50);
+});
+
+test('initial 0x0 at DPR 1 sets a 1x1 buffer and keeps rendering suspended', (t) => {
+  const env = dom(t);
+  env.container.clientWidth = 0;
+  env.container.clientHeight = 0;
+  const snow = create(env);
+  snow.start();
+  assert.deepEqual([env.canvas.width, env.canvas.height], [1, 1]);
+  assert.equal(snow.particleCount, 0);
+  assert.equal(env.frames.size, 0);
+  env.canvas.writes.length = 0;
+  snow.requestResize();
+  env.flush();
+  assert.deepEqual(env.canvas.writes, []);
+  assert.equal(env.frames.size, 0);
+  env.container.clientWidth = 1920;
+  env.container.clientHeight = 1080;
+  snow.requestResize();
+  env.flush();
+  assert.equal(env.frames.size, 1);
+});
+
+test('context loss does not cancel the browser restoration attempt', (t) => {
+  const env = dom(t);
+  const snow = create(env);
+  snow.start();
+  const event = new Event('contextlost', { cancelable: true });
+  env.canvas.emit('contextlost', event);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(snow.running, false);
+  assert.equal(env.frames.size, 0);
+});
+
 test('particle capacity is reused and surviving positions scale with resize', (t) => {
   const env = dom(t);
   const snow = create(env);

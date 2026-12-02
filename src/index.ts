@@ -473,9 +473,9 @@ export class SnowfallCanvas {
     this.syncRunning();
   };
 
-  private handleContextLost = (event: Event): void => {
+  private handleContextLost = (): void => {
     if (this.destroyed) return;
-    event.preventDefault();
+    // Canceling contextlost prevents the browser from restoring a 2D context.
     this.contextLost = true;
     this.syncRunning();
   };
@@ -504,7 +504,10 @@ export class SnowfallCanvas {
     if (!this.config.adaptivePerformance || time < this.nextAdjustmentTime) return;
     if (this.frameTimeAvg > 22) {
       const loweredDpr = Math.max(1, Math.min(this.dpr, 1.25));
-      const reducedCount = Math.max(200, Math.floor(this.particleCount * 0.75));
+      const reducedCount = Math.min(
+        this.particleCount,
+        Math.max(200, Math.floor(this.particleCount * 0.75)),
+      );
       const needsDprReduce = loweredDpr < (this.dprOverride ?? this.dpr);
       const needsCountReduce = reducedCount < this.particleCount;
 
@@ -538,14 +541,13 @@ export class SnowfallCanvas {
   private resizeToContainer(): void {
     const cssWidth = this.container.clientWidth;
     const cssHeight = this.container.clientHeight;
-    if (cssWidth === this.width && cssHeight === this.height && this.getTargetDpr() === this.dpr)
-      return;
-
     if (cssWidth <= 0 || cssHeight <= 0) {
       this.applyResize(0, 0, 0);
 
       return;
     }
+    if (cssWidth === this.width && cssHeight === this.height && this.getTargetDpr() === this.dpr)
+      return;
 
     const nextCount = this.getDensityAdjustedCount(cssWidth, cssHeight);
 

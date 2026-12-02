@@ -15,7 +15,7 @@ const npm = (...args) =>
 try {
   const [pack] = JSON.parse(npm('pack', root, '--ignore-scripts', '--json'));
   for (const { path } of pack.files) {
-    assert.doesNotMatch(path, /(^|\/)(AGENTS|AUDIT|HANDOFF|PROGRESS)\.md$/i);
+    assert.doesNotMatch(path, /(^|\/)(AGENTS|AUDIT|HANDOFF|PROGRESS|CHANGELOG)\.md$/i);
   }
   writeFileSync(join(directory, 'package.json'), '{"private":true,"type":"module"}');
   npm(
