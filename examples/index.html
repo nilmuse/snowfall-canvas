@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowfall Canvas · Playground</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #edf4f3; background: #0c1b23; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  #snow-wrap { position: fixed; inset: 0; background: radial-gradient(ellipse at 75% 20%, #254c55, #0c1b23 75%); }
+  canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+  main { position: relative; width: min(28rem, calc(100% - 2rem)); margin: 5vh 0 3rem 5vw; padding: 2rem; background: #10232bec; border: 1px solid #36525b; border-radius: 1.2rem; }
+  .eyebrow { color: #99c5bc; letter-spacing: .12em; text-transform: uppercase; font-size: .75rem; }
+  h1 { font-size: 2.6rem; letter-spacing: -.05em; margin: .5rem 0; line-height: 1.1; }
+  p { color: #bdced0; line-height: 1.5; }
+  form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+  label { display: grid; gap: .4rem; font-size: .875rem; }
+  input, button { font: inherit; border: 1px solid #48656b; border-radius: .4rem; padding: .6rem; background: #18313b; color: inherit; }
+  input[type=color] { width: 100%; height: 2.5rem; padding: .2rem; }
+  .check { display: flex; align-items: center; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  button { cursor: pointer; }
+  button[type=submit] { background: #b0dbcc; color: #10232b; border-color: #b0dbcc; }
+  :focus-visible { outline: 2px solid #dfedaf; outline-offset: 3px; }
+  output { color: #bdd7cb; font-size: .85rem; line-height: 1.5; }
+  pre { font-size: .75rem; overflow: auto; color: #adc4c7; }
+  @media (max-width: 600px) { main { margin: 1rem; padding: 1.5rem; } }
+</style>
+<div id="snow-wrap"><canvas id="snow" aria-hidden="true"></canvas></div>
+<main>
+  <span class="eyebrow">Snowfall Canvas</span>
+  <h1>A little winter,<br>at your pace.</h1>
+  <p>A live playground using the library's own renderer. Adjust the snow, then apply your settings.</p>
+  <form id="settings">
+    <label>Density at Full HD<input name="amount" type="number" value="1500" min="0" max="10000" step="100" required></label>
+    <label>Largest flake · px<input name="size" type="number" value="3" min="0.6" max="20" step="0.1" required></label>
+    <label>Maximum fall speed · px/s<input name="speed" type="number" value="80" min="0" max="300" step="10" required></label>
+    <label>Snow color<input name="color" type="color" value="#e1e1e1"></label>
+    <label class="check"><input name="motion" type="checkbox"> Animate despite my reduced motion preference</label>
+    <div class="actions">
+      <button type="submit">Apply settings</button>
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="defaults">Reset</button>
+      <button type="button" id="copy">Copy config</button>
+    </div>
+    <output id="status" aria-live="polite"></output>
+  </form>
+  <details><summary>Current configuration</summary><pre id="config"></pre></details>
+</main>
+<script type="module" src="/examples/demo.js"></script>
+</html>

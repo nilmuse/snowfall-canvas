@@ -68,13 +68,13 @@ test('renders large foreground particles as circles without discrete opacity lay
     return call % 7 === 0 ? (depths[Math.floor(call / 7)] ?? 0.5) : 0.5;
   };
 
-  const snow = new SnowfallCanvas({
-    canvas,
-    container,
-    config: { amount: 30, maxParticles: 3, size: [1, 4] },
-  });
-
+  let snow;
   try {
+    snow = new SnowfallCanvas({
+      canvas,
+      container,
+      config: { amount: 30, maxParticles: 3, size: [1, 4] },
+    });
     snow.init();
     snow.start();
 
@@ -82,7 +82,7 @@ test('renders large foreground particles as circles without discrete opacity lay
     assert.equal(circles.length, 2);
     assert.ok(circles[0] < circles[1]);
   } finally {
-    snow.destroy();
+    snow?.destroy();
     Math.random = originalRandom;
   }
 });

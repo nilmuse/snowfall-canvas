@@ -91,7 +91,14 @@ test('numeric contracts normalize consistently and reject invalid input atomical
     for (const key of ['amount', 'maxParticles', 'dprCap'])
       assert.throws(() => create(env, { [key]: value }));
   }
-  for (const config of [{ dprCap: 0 }, { dprCap: -1 }, { maxParticles: 10001 }, { color: 2 }])
+  for (const config of [
+    { dprCap: 0 },
+    { dprCap: -1 },
+    { maxParticles: 10001 },
+    { color: 2 },
+    { adaptivePerformance: 1 },
+    { respectReducedMotion: 'false' },
+  ])
     assert.throws(() => create(env, config));
   const snow = create(env, { amount: 3.9, maxParticles: 10000.9, dprCap: 0.5 });
   env.cleanup.push(() => snow.destroy());

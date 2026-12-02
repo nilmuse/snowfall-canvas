@@ -1,245 +1,170 @@
 # snowfall-canvas
 
-Render snowfall on an existing canvas, with control over snowflake density, size, color, and motion. It resizes with its container and reduces rendering load when frames slow down.
+A compact Canvas 2D snowfall for an existing canvas. No runtime dependencies, injected DOM, or styles. Small flakes use squares; larger foreground flakes use circles, with softly correlated size and fall speed.
 
-[![npm](https://img.shields.io/npm/v/snowfall-canvas.svg?colorB=brightgreen)](https://www.npmjs.com/package/snowfall-canvas)
-[![NPM Downloads](https://img.shields.io/npm/dm/snowfall-canvas.svg?style=flat)](https://www.npmjs.com/package/snowfall-canvas)
+[![npm](https://img.shields.io/npm/v/snowfall-canvas.svg)](https://www.npmjs.com/package/snowfall-canvas)
 
-[Demo](https://codepen.io/ux-ui/pen/zxBGXgm)
-
-## Installation
-
-```bash
-npm install snowfall-canvas
-```
+Changes on this branch are unreleased. A version bump and npm release are separate from this work.
 
 ## Quick start
 
-In a browser app with a bundler, add a container and canvas:
+```sh
+npm install snowfall-canvas
+```
 
 ```html
-<div id="snow-wrap">
-  <canvas id="snow-canvas" aria-hidden="true"></canvas>
-</div>
+<div id="snow-wrap"><canvas id="snow" aria-hidden="true"></canvas></div>
 ```
-
-Give the container a visible size and make the canvas cover it. The dark background makes the snow visible:
 
 ```css
-#snow-wrap {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  background: #101820;
-}
-
-#snow-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+#snow-wrap { position: fixed; inset: 0; pointer-events: none; }
+#snow { display: block; width: 100%; height: 100%; pointer-events: none; }
 ```
 
-Run this TypeScript module after the markup exists:
+Run after the markup exists:
 
 ```ts
 import { SnowfallCanvas } from 'snowfall-canvas';
 
-const snow = new SnowfallCanvas({
-  container: 'snow-wrap',
-  canvas: 'snow-canvas',
-});
-
-snow.init();
-snow.start();
+const snow = new SnowfallCanvas({ canvas: 'snow', container: 'snow-wrap' });
+snow.start(); // initializes lazily
+// On removal: snow.destroy();
 ```
 
-The canvas fills with falling snow. Call `snow.destroy()` before removing the container or canvas.
+Give the container a nonzero size and make the canvas cover it. Use a contrasting page background to see the snow. Decorative overlays should use `aria-hidden="true"` and `pointer-events: none`.
 
-`start()` initializes lazily. Repeated lifecycle calls are safe. `stop()` keeps the last frame;
-hidden tabs pause automatically, while a manual stop stays stopped. `destroy()` is terminal:
-all subsequent methods do nothing. Create a new instance to start again.
+## Configuration
 
-Configuration values set to `undefined` use the defaults. Counts are floored and negative
-counts become zero. Invalid numbers/ranges throw before changing instance state. Ranges
-contain exactly two finite ordered numbers; `size` and `fallSpeed` cannot be negative.
-`dprCap` must be positive. `maxParticles` above 10,000 throws `RangeError` (after flooring).
-This protective ceiling is an engineering choice, not a performance guarantee.
-Each instance copies its ranges; changing the mutable `defaultConfig` affects future instances.
-An unchanged resize preserves the buffer; a real buffer resize may clear a stopped image.
+`SnowfallCanvas`, mutable `defaultConfig`, and the types `SnowConfig`, `SnowConfigInput`, `SnowfallCanvasOptions`, and `Range` are exported. Both ESM and CommonJS are supported.
 
-## API
-
-The package exports the `SnowfallCanvas` class and `defaultConfig`:
-
-```ts
-import { SnowfallCanvas, defaultConfig } from 'snowfall-canvas';
-```
-
-`defaultConfig` contains the `SnowConfig` defaults listed below. The package also exports the types `SnowConfig`, `SnowConfigInput`, `SnowfallCanvasOptions`, and `Range`.
-
-### Options
-
-Pass these options to `new SnowfallCanvas(options)`. String values are DOM ids, without a leading `#`:
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `container` | `HTMLElement \| string` | Required | Container element or its `id`. Its size determines the canvas drawing-buffer size. |
-| `canvas` | `HTMLCanvasElement \| string` | Required | Canvas element or its `id`. |
-| `config` | `Partial<SnowConfig>` | `undefined` | Override any of the configuration values below. Omitted values use `defaultConfig`. |
-
-#### Snow configuration
-
-| Option         | Type               | Default              | Description                                                              |
-|:---------------|:-------------------|:---------------------|:-------------------------------------------------------------------------|
-| `amount`       | `number`           | `1500`               | Base particle density for a 1920×1080 area (scales with container size). |
-| `maxParticles` | `number`           | `2500`               | Hard cap for total particles.                                            |
-| `size`         | `[number, number]` | `[0.6, 3]`           | Size range in pixels, from distant to foreground particles.              |
-| `swingSpeed`   | `[number, number]` | `[0.2, 0.8]`         | Horizontal speed range, from distant to foreground particles.            |
-| `fallSpeed`    | `[number, number]` | `[40, 80]`           | Fall speed range in px/s, from distant to foreground particles.          |
-| `amplitude`    | `[number, number]` | `[20, 45]`           | Swing range in px, from distant to foreground particles.                  |
-| `color`        | `string`           | `"rgb(225,225,225)"` | Particle color (`fillStyle`).                                            |
-| `dprCap`       | `number`           | `2`                  | Upper bound for `devicePixelRatio`.                                      |
-
-As an alternative to the instance in Quick start, use the same elements with configuration overrides:
+| Constructor option | Type | Meaning |
+| --- | --- | --- |
+| `canvas` | `HTMLCanvasElement` or string | Dedicated canvas, or its DOM id without `#`. |
+| `container` | `HTMLElement` or string | Element whose client size defines the drawing area. |
+| `config` | `SnowConfigInput` | Optional overrides below. |
 
 ```ts
 const snow = new SnowfallCanvas({
+  canvas: 'snow',
   container: 'snow-wrap',
-  canvas: 'snow-canvas',
-  config: {
-    amount: 2000,
-    maxParticles: 3000,
-    size: [0.6, 1.5],
-    color: 'rgba(200,200,200,1)',
-  },
+  config: { amount: 2000, maxParticles: 3000, size: [0.6, 3], color: '#e1e1e1' },
 });
-
-snow.init();
 snow.start();
 ```
 
-### Methods
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `amount` | `1500` | Density at 1920×1080 CSS pixels and DPR 1. |
+| `maxParticles` | `2500` | Maximum active particles; normalized values above 10,000 throw `RangeError`. |
+| `size` | `[0.6, 3]` | Flake diameter/side range in CSS px. |
+| `swingSpeed` | `[0.2, 0.8]` | Horizontal oscillation speed in radians/s; either sign is allowed. |
+| `fallSpeed` | `[40, 80]` | Downward speed in CSS px/s. |
+| `amplitude` | `[20, 45]` | Horizontal oscillation amplitude in CSS px; either sign is allowed. |
+| `color` | `'rgb(225,225,225)'` | Canvas `fillStyle` string, including alpha if desired. |
+| `dprCap` | `2` | Positive upper limit on effective DPR; values below 1 are allowed. |
+| `adaptivePerformance` | `true` | Reduce quality when frame intervals remain slow; set false for fixed quality. |
+| `respectReducedMotion` | `true` | Suspend for `prefers-reduced-motion: reduce`, including live changes. |
 
-| Method            | Description                                                                                         |
-|:------------------|:----------------------------------------------------------------------------------------------------|
-| `init()`          | Read the container size, resize the canvas drawing buffer, and subscribe to resize and visibility events. |
-| `start()`         | Starts the render loop.                                                                             |
-| `stop()`          | Stops the render loop.                                                                              |
-| `destroy()`       | Stop the animation and remove listeners and observers. |
-| `requestResize()` | Schedules a resize on the next animation frame. Useful after manual layout updates.                 |
-| `setAmount(amount)` | Updates base density and re-seeds particles.                                                      |
-| `setMaxParticles(max)` | Adjusts the upper limit and re-seeds particles.                                                |
+Omitted and `undefined` overrides use `defaultConfig`. Counts are floored and negative counts become zero, consistently in constructors and setters. `amount` may exceed 10,000 because it represents density. The actual count is capped separately. The 10,000 ceiling is a preliminary engineering guard, not a profiling result or a guarantee of FPS.
 
-## Vue 3
+Numbers must be finite and within JavaScript's safe numeric magnitude. Ranges must contain exactly two ordered finite numbers, with a safely representable span; `size` and `fallSpeed` endpoints must be nonnegative. `dprCap` must be positive, booleans must be booleans, and color must be a string. Invalid inputs throw `TypeError` or `RangeError` before changing the instance configuration. Canvas handles CSS color syntax; invalid CSS colors follow browser Canvas behavior. Missing/wrong elements and unavailable 2D contexts also throw.
 
-This component creates the animation after mount and destroys it before unmount:
+Each instance copies all four ranges. Mutating input ranges or exported `defaultConfig` later cannot alter existing instances. Editing valid defaults still affects future instances.
+
+## Lifecycle and resizing
+
+| Method | Behavior |
+| --- | --- |
+| `init()` | Read size and attach observers/listeners once. Optional before `start()`. |
+| `start()` | Initialize if necessary and request animation. Automatic pause reasons still apply. |
+| `stop()` | Clear the run request and cancel rendering, preserving the last frame. |
+| `destroy()` | Stop, remove subscriptions, cancel queued work, and release particle arrays. Terminal: every subsequent public method does nothing. |
+| `requestResize()` | Coalesce size checks on the next animation frame. |
+| `setAmount(number)` | Update density, keeping surviving particles and the current quality budget. |
+| `setMaxParticles(number)` | Update the particle cap using the same normalization as construction. |
+
+Repeated lifecycle calls are safe. Hidden tabs, zero size/count, reduced motion, offscreen containers, and lost 2D contexts suspend rendering while preserving the run request. Rendering resumes only when every pause reason clears. A manual `stop()` always wins. Offscreen detection uses `IntersectionObserver` when available; without it the other pause reasons still work. Context restoration reapplies the transform and resumes eligible instances.
+
+An unchanged resize preserves the buffer and particle state. A real buffer resize can clear a stopped image without restarting it. Surviving positions scale with layout size; changing DPR alone preserves logical positions. Setting count to zero explicitly clears the image. Resizing uses `ResizeObserver` plus window/DPR changes; without it, window resize and `requestResize()` remain available.
+
+The library exclusively owns the supplied canvas buffer and its 2D state. Do not share it with another renderer. Multiple instances need separate canvases. `destroy()` leaves the last image; removing the canvas or clearing it yourself is the owner's choice.
+
+## Density, quality, and limits
+
+Nominal count is `floor(amount × width × height / (1920 × 1080) / effectiveDpr)`, bounded by `maxParticles` and any adaptive budget. CSS dimensions determine density; buffer dimensions determine resolution.
+
+Effective DPR is capped by device DPR, `dprCap`, adaptive quality, and buffer limits: 16,777,216 pixels and 8,192 pixels per side. Large containers may therefore render below DPR 1. These are protective engineering limits, not universal browser allocation guarantees. A single RGBA buffer at the area limit is about 64 MiB; browser/GPU memory can be higher.
+
+With adaptation enabled, an exponential average of frame intervals above 22 ms can lower DPR toward 1.25 and particle count by 25%, at most once per 1.5 seconds. Counts already below 200 are preserved. Frame intervals reflect the display and surrounding page too; disable adaptation on intentionally low-refresh displays or for comparisons. Reductions persist through resize and setters for the instance's lifetime. There is no automatic quality recovery; recreate the instance to reset it.
+
+Motion uses elapsed time clamped to 50 ms: very slow frames slow the simulation rather than causing large jumps. Particle arrays retain capacity across reductions (at most 320,000 bytes for eight arrays at the ceiling) and are released on destruction. [Measurements and limitations](benchmarks/README.md) describe the measured cost and size without promising device-independent FPS.
+
+## Frameworks and SSR
+
+Imports are safe without DOM globals. Construct only after mount; always destroy on cleanup. A destroyed instance cannot be reused, including during React Strict Mode effect replay.
+
+```tsx
+'use client'; // Next.js client component
+import { useEffect, useRef } from 'react';
+import { SnowfallCanvas } from 'snowfall-canvas';
+
+export function Snow() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!wrap.current || !canvas.current) return;
+    const snow = new SnowfallCanvas({ container: wrap.current, canvas: canvas.current });
+    snow.start();
+    return () => snow.destroy();
+  }, []);
+  return <div ref={wrap} className="snow-wrap"><canvas ref={canvas} aria-hidden="true" /></div>;
+}
+```
+
+Give `.snow-wrap` and its canvas the sizing/overlay CSS from Quick start. Create a fresh instance inside every effect setup.
 
 ```vue
 <template>
-  <div ref="wrap" class="wrap">
-    <canvas ref="cnv" class="cnv" aria-hidden="true"></canvas>
-  </div>
+  <div ref="wrap" class="snow-wrap"><canvas ref="canvas" aria-hidden="true" /></div>
 </template>
-
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { SnowfallCanvas } from 'snowfall-canvas';
-
 const wrap = ref<HTMLElement | null>(null);
-const cnv = ref<HTMLCanvasElement | null>(null);
-
-let snow: SnowfallCanvas | null = null;
-
+const canvas = ref<HTMLCanvasElement | null>(null);
+let snow: SnowfallCanvas | undefined;
 onMounted(() => {
-  if (!wrap.value || !cnv.value) return;
-
-  snow = new SnowfallCanvas({
-    container: wrap.value,
-    canvas: cnv.value,
-    config: {
-      amount: 2000,
-      maxParticles: 3000,
-      size: [0.6, 1.5],
-      color: 'rgba(200,200,200,1)',
-    },
-  });
-
-  snow.init();
+  if (!wrap.value || !canvas.value) return;
+  snow = new SnowfallCanvas({ container: wrap.value, canvas: canvas.value });
   snow.start();
 });
-
-onBeforeUnmount(() => {
-  snow?.destroy();
-  snow = null;
-});
+onBeforeUnmount(() => snow?.destroy());
 </script>
-
-<style scoped>
-.wrap {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  background: #101820;
-}
-
-.cnv {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-</style>
 ```
 
-## Rendering and sizing
+These examples show lifecycle integration, not a framework support matrix. No React/Vue runtime dependency or wrapper package is needed.
 
-- The canvas drawing buffer follows the container size and current device pixel ratio, capped by `dprCap`.
-- Particle density is calculated from the container area, using 1920×1080 as the base, and adjusted for DPR. The library may reduce DPR and particle count when frames take too long.
-- Softly correlates particle size and fall speed to create depth without uniform motion.
-- Pauses when the tab is hidden and resumes on return.
-- Uses your existing DOM and CSS; it does not add elements or styles.
+## Playground and development
 
-## Browser support
+```sh
+npm ci
+npm run demo
+# Open http://127.0.0.1:4173
+```
 
-Create the instance in the browser after its container and canvas exist. The container needs a nonzero computed width and height, and your CSS must make the canvas cover it.
+The local [playground](examples/index.html) imports the actual built ESM module, with density/size/speed/color controls, pause/resume, reset, and config copying. It works without a bundler or CDN; applying configuration recreates the instance. Its server exposes only the demo assets and built module.
 
-The animation needs Canvas 2D and `requestAnimationFrame`. Resizing uses `ResizeObserver` when available and falls back to window resize events otherwise.
+```sh
+npm run verify       # lint, types, build, Node tests, publint, attw, installed tarball consumers
+npx playwright install chromium firefox webkit
+npm run test:browser # Chromium; BROWSERS=chromium,firefox,webkit for all engines
+npm run benchmark   # build first; same real-canvas workload before/after
+```
+
+Development CI uses Node 22/24/26 and Linux Chromium/Firefox/WebKit. Runtime metadata keeps Node ≥20.19 for import compatibility; Node 20 is EOL and is not a development target. Locally, Chromium 151 and WebKit 26.5 were exercised on Windows. The cached Firefox executable failed to launch on this host; Linux CI supplies its check. Safari/iOS, physical mobile devices, prolonged heap/GPU profiling, and framework runtimes are not covered by these tests. Required browser features are Canvas 2D, animation frames, and modern JavaScript; observers have the fallbacks described above.
+
+The release workflow uses pinned npm 11.16.0 and verifies once before publishing with provenance. Keep the version/release decision separate. There are no runtime dependencies; a 5 KiB ESM gzip regression limit is checked in tests.
 
 ## License
 
 MIT
-
-Adaptive quality only decreases during an instance's lifetime, at most once per 1.5 seconds.
-Its particle budget survives resize and setters; create a new instance to reset quality.
-Set `config.adaptivePerformance: false` for fixed quality, benchmarks, or low-refresh displays:
-frame intervals also reflect the surrounding page and display, not just this renderer.
-The simulation clamps elapsed time to 50 ms, so very slow frames slow down motion.
-
-The buffer is limited to 16,777,216 pixels and 8,192 pixels per side by lowering effective
-DPR, including below 1. These are protective limits, not universal browser allocation guarantees.
-Zero-size/zero-count instances suspend the render loop; restoring size/count resumes only
-if `start()` is still requested. Setting count to zero clears the image. A lost 2D context
-suspends rendering until restoration. Surviving particles keep their motion across quality
-changes; positions scale with a true layout resize. Particle storage is retained for reuse
-(up to 320,000 bytes for the eight arrays) and released by `destroy()`.
-
-Reduced motion is respected by default and tracked live. Set `respectReducedMotion: false`
-only when the user has explicitly chosen animation. Offscreen containers pause when
-IntersectionObserver is available; without it, visibility/size/count pauses still work.
-The library exclusively owns its canvas buffer and 2D context; use a separate canvas for other drawing.
-Imports are SSR-safe; construct after mount and destroy in cleanup. `start()` resumes only
-when all automatic pause reasons are cleared. No `setConfig`/stats API is needed for the existing use case.
-
-Development uses Node 22/24/26 in CI; the published runtime floor remains Node 20.19
-for compatibility (Node 20 is EOL). `npm run verify` also installs the packed package in
-an isolated temporary consumer. `npm run test:browser` runs Chromium by default;
-`BROWSERS=chromium,firefox,webkit npm run test:browser` uses all three engines.
-The release workflow pins npm 11.16.0 and verifies once before publish; no release was made.
