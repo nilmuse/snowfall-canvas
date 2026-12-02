@@ -22,7 +22,7 @@ export interface SnowfallCanvasOptions {
 export const defaultConfig: SnowConfig = {
   amount: 1500,
   maxParticles: 2500,
-  size: [0.8, 1.5],
+  size: [0.6, 3],
   swingSpeed: [0.2, 0.8],
   fallSpeed: [40, 80],
   amplitude: [20, 45],
@@ -37,10 +37,13 @@ const BASE_HEIGHT = 1080;
 const TWO_PI = Math.PI * 2;
 const SIN_TABLE_SIZE = 2048;
 const SIN_TABLE = new Float32Array(SIN_TABLE_SIZE);
+const CIRCLE_SIZE_THRESHOLD = 2;
 
 for (let i = 0; i < SIN_TABLE_SIZE; i += 1) {
   SIN_TABLE[i] = Math.sin((i / SIN_TABLE_SIZE) * TWO_PI);
 }
+
+const interpolateRange = ([min, max]: Range, factor: number): number => min + (max - min) * factor;
 
 const resolveElementById = <T extends HTMLElement>(id: string, kind: string): T => {
   const el = document.getElementById(id);
@@ -213,13 +216,16 @@ export class SnowfallCanvas {
   }
 
   private seedParticle(i: number): void {
+    const depth = Math.random();
+    const fallDepth = depth * 0.75 + Math.random() * 0.25;
+
     this.originX[i] = rand(0, this.width);
     this.posX[i] = this.originX[i];
     this.posY[i] = rand(0, this.height);
     this.dx[i] = rand(0, TWO_PI);
     this.velX[i] = rand(this.config.swingSpeed[0], this.config.swingSpeed[1]);
-    this.velY[i] = rand(this.config.fallSpeed[0], this.config.fallSpeed[1]);
-    this.size[i] = rand(this.config.size[0], this.config.size[1]);
+    this.velY[i] = interpolateRange(this.config.fallSpeed, fallDepth);
+    this.size[i] = interpolateRange(this.config.size, depth);
     this.amplitude[i] = rand(this.config.amplitude[0], this.config.amplitude[1]);
   }
 
@@ -265,12 +271,28 @@ export class SnowfallCanvas {
     const posX = this.posX;
     const posY = this.posY;
     const size = this.size;
+    let hasCircles = false;
 
     ctx.fillStyle = this.config.color;
+    ctx.beginPath();
 
     for (let i = 0; i < particleCount; i += 1) {
-      ctx.fillRect(posX[i], posY[i], size[i], size[i]);
+      const particleSize = size[i];
+
+      if (particleSize <= CIRCLE_SIZE_THRESHOLD) {
+        ctx.fillRect(posX[i], posY[i], particleSize, particleSize);
+
+        continue;
+      }
+
+      const radius = particleSize / 2;
+
+      ctx.moveTo(posX[i] + particleSize, posY[i] + radius);
+      ctx.arc(posX[i] + radius, posY[i] + radius, radius, 0, TWO_PI);
+      hasCircles = true;
     }
+
+    if (hasCircles) ctx.fill();
   }
 
   private clear(): void {

@@ -86,10 +86,10 @@ Pass these options to `new SnowfallCanvas(options)`. String values are DOM ids, 
 |:---------------|:-------------------|:---------------------|:-------------------------------------------------------------------------|
 | `amount`       | `number`           | `1500`               | Base particle density for a 1920×1080 area (scales with container size). |
 | `maxParticles` | `number`           | `2500`               | Hard cap for total particles.                                            |
-| `size`         | `[number, number]` | `[0.8, 1.5]`         | Particle size range in pixels.                                           |
-| `swingSpeed`   | `[number, number]` | `[0.2, 0.8]`         | Horizontal sinusoid speed factor.                                        |
-| `fallSpeed`    | `[number, number]` | `[40, 80]`           | Fall speed range in px/s.                                                |
-| `amplitude`    | `[number, number]` | `[20, 45]`           | Horizontal swing amplitude range in pixels.                              |
+| `size`         | `[number, number]` | `[0.6, 3]`           | Size range in pixels, from distant to foreground particles.              |
+| `swingSpeed`   | `[number, number]` | `[0.2, 0.8]`         | Horizontal speed range, from distant to foreground particles.            |
+| `fallSpeed`    | `[number, number]` | `[40, 80]`           | Fall speed range in px/s, from distant to foreground particles.          |
+| `amplitude`    | `[number, number]` | `[20, 45]`           | Swing range in px, from distant to foreground particles.                  |
 | `color`        | `string`           | `"rgb(225,225,225)"` | Particle color (`fillStyle`).                                            |
 | `dprCap`       | `number`           | `2`                  | Upper bound for `devicePixelRatio`.                                      |
 
@@ -191,6 +191,7 @@ onBeforeUnmount(() => {
 
 - The canvas drawing buffer follows the container size and current device pixel ratio, capped by `dprCap`.
 - Particle density is calculated from the container area, using 1920×1080 as the base, and adjusted for DPR. The library may reduce DPR and particle count when frames take too long.
+- Softly correlates particle size and fall speed to create depth without uniform motion.
 - Pauses when the tab is hidden and resumes on return.
 - Uses your existing DOM and CSS; it does not add elements or styles.
 
