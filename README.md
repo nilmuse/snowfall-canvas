@@ -216,3 +216,17 @@ The animation needs Canvas 2D and `requestAnimationFrame`. Resizing uses `Resize
 ## License
 
 MIT
+
+Adaptive quality only decreases during an instance's lifetime, at most once per 1.5 seconds.
+Its particle budget survives resize and setters; create a new instance to reset quality.
+Set `config.adaptivePerformance: false` for fixed quality, benchmarks, or low-refresh displays:
+frame intervals also reflect the surrounding page and display, not just this renderer.
+The simulation clamps elapsed time to 50 ms, so very slow frames slow down motion.
+
+The buffer is limited to 16,777,216 pixels and 8,192 pixels per side by lowering effective
+DPR, including below 1. These are protective limits, not universal browser allocation guarantees.
+Zero-size/zero-count instances suspend the render loop; restoring size/count resumes only
+if `start()` is still requested. Setting count to zero clears the image. A lost 2D context
+suspends rendering until restoration. Surviving particles keep their motion across quality
+changes; positions scale with a true layout resize. Particle storage is retained for reuse
+(up to 320,000 bytes for the eight arrays) and released by `destroy()`.

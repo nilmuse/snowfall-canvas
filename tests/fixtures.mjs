@@ -16,8 +16,8 @@ export function dom(t, { observer = true } = {}) {
       removeEventListener(type, fn) {
         listeners.get(type)?.delete(fn);
       },
-      emit(type) {
-        for (const fn of listeners.get(type) ?? []) fn();
+      emit(type, event = { preventDefault() {} }) {
+        for (const fn of listeners.get(type) ?? []) fn(event);
       },
     };
   };
@@ -29,6 +29,9 @@ export function dom(t, { observer = true } = {}) {
     getElementById: () => null,
   };
   class HTMLElement {
+    constructor() {
+      Object.assign(this, events());
+    }
     ownerDocument = document;
     clientWidth = 1920;
     clientHeight = 1080;

@@ -9,6 +9,7 @@ export interface SnowConfig {
   color: string;
   dprCap: number;
   maxParticles: number;
+  adaptivePerformance: boolean;
 }
 
 export type SnowConfigInput = Partial<SnowConfig>;
@@ -28,6 +29,7 @@ export const defaultConfig: SnowConfig = {
   amplitude: [20, 45],
   color: 'rgb(225,225,225)',
   dprCap: 2,
+  adaptivePerformance: true,
 };
 
 const rand = (min: number, max: number): number => Math.random() * (max - min) + min;
@@ -39,6 +41,8 @@ const SIN_TABLE_SIZE = 2048;
 const SIN_TABLE = new Float32Array(SIN_TABLE_SIZE);
 const CIRCLE_SIZE_THRESHOLD = 2;
 const MAX_PARTICLES = 10000;
+const MAX_BUFFER_PIXELS = 16 * 1024 * 1024;
+const MAX_BUFFER_SIDE = 8192;
 
 for (let i = 0; i < SIN_TABLE_SIZE; i += 1) {
   SIN_TABLE[i] = Math.sin((i / SIN_TABLE_SIZE) * TWO_PI);
@@ -74,6 +78,8 @@ const normalizeConfig = (input: SnowConfigInput = {}): SnowConfig => {
   config.maxParticles = normalizeCount(config.maxParticles, 'maxParticles');
   if (finiteNumber(config.dprCap, 'dprCap') <= 0) throw new RangeError('dprCap must be > 0');
   if (typeof config.color !== 'string') throw new TypeError('color must be a string');
+  if (typeof config.adaptivePerformance !== 'boolean')
+    throw new TypeError('adaptivePerformance must be boolean');
   for (const key of ['size', 'swingSpeed', 'fallSpeed', 'amplitude'] as const) {
     const range = config[key];
     if (!Array.isArray(range) || range.length !== 2) {
@@ -136,8 +142,11 @@ export class SnowfallCanvas {
 
   private visibilityHandlerAttached = false;
   private frameTimeAvg = 16;
-  private perfCooldownFrames = 0;
+  private nextAdjustmentTime = 0;
   private dprOverride: number | null = null;
+  private particleBudget: number | null = null;
+  private dprQuery: MediaQueryList | null = null;
+  private contextLost = false;
 
   private config: SnowConfig;
 
@@ -159,6 +168,9 @@ export class SnowfallCanvas {
     this.resizeToContainer();
     this.setupResizeWatcher();
     this.setupVisibilityWatcher();
+    this.setupDprWatcher();
+    this.canvas.addEventListener('contextlost', this.handleContextLost);
+    this.canvas.addEventListener('contextrestored', this.handleContextRestored);
   }
 
   start(): void {
@@ -170,12 +182,19 @@ export class SnowfallCanvas {
 
   private syncRunning(): void {
     if (this.destroyed) return;
-    const shouldRun = this.wantsToRun && document.visibilityState !== 'hidden';
+    const shouldRun =
+      this.wantsToRun &&
+      !this.contextLost &&
+      this.width > 0 &&
+      this.height > 0 &&
+      this.particleCount > 0 &&
+      document.visibilityState !== 'hidden';
     if (!shouldRun) this.pause();
     else if (!this.running) {
       this.running = true;
       this.frameTimeAvg = 16;
       this.lastTime = performance.now();
+      this.nextAdjustmentTime = this.lastTime + 1500;
       this.loop(this.lastTime);
     }
   }
@@ -200,6 +219,10 @@ export class SnowfallCanvas {
     this.destroyed = true;
     if (this.resizeRafId !== null) cancelAnimationFrame(this.resizeRafId);
     this.resizeRafId = null;
+    this.dprQuery?.removeEventListener('change', this.handleDprChange);
+    this.dprQuery = null;
+    this.canvas.removeEventListener('contextlost', this.handleContextLost);
+    this.canvas.removeEventListener('contextrestored', this.handleContextRestored);
 
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
@@ -217,6 +240,19 @@ export class SnowfallCanvas {
 
       this.visibilityHandlerAttached = false;
     }
+    this.setParticleCount(0);
+    for (const key of [
+      'posX',
+      'posY',
+      'originX',
+      'dx',
+      'size',
+      'amplitude',
+      'velX',
+      'velY',
+    ] as const) {
+      this[key] = new Float32Array(0);
+    }
   }
 
   setAmount(amount: number): void {
@@ -227,7 +263,8 @@ export class SnowfallCanvas {
 
     const count = this.getDensityAdjustedCount(this.width, this.height);
 
-    this.reseedParticles(count);
+    this.setParticleCount(count);
+    this.syncRunning();
   }
 
   setMaxParticles(max: number): void {
@@ -238,7 +275,8 @@ export class SnowfallCanvas {
 
     const count = this.getDensityAdjustedCount(this.width, this.height);
 
-    this.reseedParticles(count);
+    this.setParticleCount(count);
+    this.syncRunning();
   }
 
   requestResize(): void {
@@ -257,30 +295,35 @@ export class SnowfallCanvas {
     this.clear();
     this.update(dt);
     this.draw();
-    this.maybeAdjustPerformance();
+    this.maybeAdjustPerformance(t);
 
-    this.rafId = requestAnimationFrame(this.loop);
+    if (this.running) this.rafId = requestAnimationFrame(this.loop);
   };
 
-  private reseedParticles(count: number): void {
+  private setParticleCount(count: number): void {
+    const previousCount = this.particleCount;
     this.particleCount = count;
-
-    const needsResize = this.posX.length !== count;
-
-    if (needsResize) {
-      this.posX = new Float32Array(count);
-      this.posY = new Float32Array(count);
-      this.originX = new Float32Array(count);
-      this.dx = new Float32Array(count);
-      this.size = new Float32Array(count);
-      this.amplitude = new Float32Array(count);
-      this.velX = new Float32Array(count);
-      this.velY = new Float32Array(count);
+    if (count > this.posX.length) {
+      for (const key of [
+        'posX',
+        'posY',
+        'originX',
+        'dx',
+        'size',
+        'amplitude',
+        'velX',
+        'velY',
+      ] as const) {
+        const next = new Float32Array(count);
+        next.set(this[key]);
+        this[key] = next;
+      }
     }
 
-    for (let i = 0; i < count; i += 1) {
+    for (let i = previousCount; i < count; i += 1) {
       this.seedParticle(i);
     }
+    if (count === 0 && previousCount > 0 && !this.destroyed) this.clear();
   }
 
   private seedParticle(i: number): void {
@@ -373,8 +416,6 @@ export class SnowfallCanvas {
 
       this.resizeObserver = new ResizeObserver(() => this.queueResize());
       this.resizeObserver.observe(this.container);
-
-      return;
     }
 
     if (!this.fallbackResizeAttached) {
@@ -408,13 +449,35 @@ export class SnowfallCanvas {
     this.syncRunning();
   };
 
-  private maybeAdjustPerformance(): void {
-    if (this.perfCooldownFrames > 0) {
-      this.perfCooldownFrames -= 1;
+  private handleContextLost = (event: Event): void => {
+    if (this.destroyed) return;
+    event.preventDefault();
+    this.contextLost = true;
+    this.syncRunning();
+  };
 
-      return;
-    }
+  private handleContextRestored = (): void => {
+    if (this.destroyed) return;
+    this.contextLost = false;
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.fillStyle = this.config.color;
+    this.syncRunning();
+  };
 
+  private setupDprWatcher(): void {
+    this.dprQuery?.removeEventListener('change', this.handleDprChange);
+    this.dprQuery = window.matchMedia?.(`(resolution: ${window.devicePixelRatio}dppx)`) ?? null;
+    this.dprQuery?.addEventListener('change', this.handleDprChange);
+  }
+
+  private handleDprChange = (): void => {
+    if (this.destroyed) return;
+    this.setupDprWatcher();
+    this.queueResize();
+  };
+
+  private maybeAdjustPerformance(time: number): void {
+    if (!this.config.adaptivePerformance || time < this.nextAdjustmentTime) return;
     if (this.frameTimeAvg > 22) {
       const loweredDpr = Math.max(1, Math.min(this.dpr, 1.25));
       const reducedCount = Math.max(200, Math.floor(this.particleCount * 0.75));
@@ -426,7 +489,8 @@ export class SnowfallCanvas {
       }
 
       if (needsDprReduce || needsCountReduce) {
-        this.perfCooldownFrames = 90;
+        this.nextAdjustmentTime = time + 1500;
+        this.particleBudget = Math.min(this.particleBudget ?? MAX_PARTICLES, reducedCount);
 
         const nextCount = Math.min(
           reducedCount,
@@ -454,7 +518,7 @@ export class SnowfallCanvas {
       return;
 
     if (cssWidth <= 0 || cssHeight <= 0) {
-      this.applyResize(1, 1, 0);
+      this.applyResize(0, 0, 0);
 
       return;
     }
@@ -465,14 +529,21 @@ export class SnowfallCanvas {
   }
 
   private applyResize(width: number, height: number, nextCount?: number): void {
-    const normalizedWidth = Math.max(1, Math.floor(width));
-    const normalizedHeight = Math.max(1, Math.floor(height));
-    const dpr = this.getTargetDpr();
+    const normalizedWidth = Math.max(0, Math.floor(width));
+    const normalizedHeight = Math.max(0, Math.floor(height));
+    const dpr = this.getTargetDpr(normalizedWidth, normalizedHeight);
     const count = nextCount ?? this.particleCount;
 
     const dimensionsChanged =
       normalizedWidth !== this.width || normalizedHeight !== this.height || dpr !== this.dpr;
 
+    if (this.width > 0 && this.height > 0 && dimensionsChanged) {
+      for (let i = 0; i < this.particleCount; i += 1) {
+        this.posX[i] *= normalizedWidth / this.width;
+        this.originX[i] *= normalizedWidth / this.width;
+        this.posY[i] *= normalizedHeight / this.height;
+      }
+    }
     this.width = normalizedWidth;
     this.height = normalizedHeight;
     this.dpr = dpr;
@@ -487,29 +558,28 @@ export class SnowfallCanvas {
       this.ctx.fillStyle = this.config.color;
     }
 
-    if (count > 0 && (dimensionsChanged || count !== this.particleCount)) {
-      this.reseedParticles(count);
-    } else if (count === 0 && this.particleCount !== 0) {
-      this.reseedParticles(0);
-    }
+    this.setParticleCount(count);
+    this.syncRunning();
   }
 
   private getDensityAdjustedCount(width: number, height: number): number {
-    if (width <= 0 || height <= 0) return 0;
-
-    const baseArea = BASE_WIDTH * BASE_HEIGHT;
-    const density = this.config.amount / baseArea;
-    const dprFactor = 1 / this.getTargetDpr();
-    const estimated = Math.floor(density * width * height * dprFactor);
-
-    return Math.max(0, Math.min(this.config.maxParticles, estimated));
+    if (width <= 0 || height <= 0 || this.config.amount === 0) return 0;
+    const limit = Math.min(this.config.maxParticles, this.particleBudget ?? MAX_PARTICLES);
+    const desired = this.config.amount * (width / BASE_WIDTH) * (height / BASE_HEIGHT);
+    const dpr = this.getTargetDpr(width, height);
+    return desired >= limit * dpr ? limit : Math.floor(desired / dpr);
   }
 
-  private getTargetDpr(): number {
-    const rawDpr = window.devicePixelRatio || 1;
+  private getTargetDpr(width = this.width, height = this.height): number {
+    const rawDpr = Number.isFinite(window.devicePixelRatio) ? window.devicePixelRatio : 1;
     const base = Math.max(1, rawDpr);
     const overridden = this.dprOverride !== null ? Math.min(base, this.dprOverride) : base;
 
-    return Math.min(this.config.dprCap, overridden);
+    return Math.min(
+      this.config.dprCap,
+      overridden,
+      MAX_BUFFER_SIDE / Math.max(1, width, height),
+      Math.sqrt(MAX_BUFFER_PIXELS / (Math.max(1, width) * Math.max(1, height))),
+    );
   }
 }
