@@ -5,6 +5,8 @@ Canvas 2D snowfall for decorative overlays on an existing canvas, without runtim
 [![npm](https://img.shields.io/npm/v/snowfall-canvas.svg?colorB=brightgreen)](https://www.npmjs.com/package/snowfall-canvas)
 [![NPM Downloads](https://img.shields.io/npm/dm/snowfall-canvas.svg?style=flat)](https://www.npmjs.com/package/snowfall-canvas)
 
+[Demo](https://codepen.io/ux-ui/pen/zxBGXgm)
+
 ## Installation
 
 ```bash
@@ -14,12 +16,14 @@ npm install snowfall-canvas
 ## Quick start
 
 ```html
-<div id="snow-wrap"><canvas id="snow" aria-hidden="true"></canvas></div>
+<div class="snow-overlay">
+  <canvas class="snow-canvas" aria-hidden="true"></canvas>
+</div>
 ```
 
 ```css
-#snow-wrap { position: fixed; inset: 0; pointer-events: none; }
-#snow { display: block; width: 100%; height: 100%; pointer-events: none; }
+.snow-overlay { position: fixed; inset: 0; pointer-events: none; }
+.snow-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 ```
 
 Run after the markup exists:
@@ -27,12 +31,17 @@ Run after the markup exists:
 ```ts
 import { SnowfallCanvas } from 'snowfall-canvas';
 
-const snow = new SnowfallCanvas({ canvas: 'snow', container: 'snow-wrap' });
+const snow = new SnowfallCanvas({
+  container: '.snow-overlay',
+  canvas: '.snow-canvas',
+});
 snow.start(); // initializes lazily
 // On removal: snow.destroy();
 ```
 
 Give the container a nonzero size and make the canvas cover it. Use a contrasting page background to see the snow. Decorative overlays should use `aria-hidden="true"` and `pointer-events: none`.
+
+String options accept DOM ids or CSS selectors. An exact id takes priority; otherwise, the first element matching the selector is used. You can also pass DOM elements directly. Each id or selector must match an element.
 
 Small flakes use squares; larger foreground flakes use circles, with softly correlated size and fall speed.
 
@@ -46,8 +55,8 @@ Small flakes use squares; larger foreground flakes use circles, with softly corr
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `canvas` | `HTMLCanvasElement \| string` | Required | Dedicated canvas, or its DOM id without `#`. |
-| `container` | `HTMLElement \| string` | Required | Element whose client size defines the drawing area. |
+| `canvas` | `HTMLCanvasElement \| string` | Required | Dedicated canvas, its DOM id, or a CSS selector. |
+| `container` | `HTMLElement \| string` | Required | Element whose client size defines the drawing area, its DOM id, or a CSS selector. |
 | `config` | `SnowConfigInput` | `undefined` | Optional overrides below. |
 
 ### Configuration
@@ -56,8 +65,8 @@ To customize the elements from Quick start, replace the constructor and start ca
 
 ```ts
 const snow = new SnowfallCanvas({
-  canvas: 'snow',
-  container: 'snow-wrap',
+  container: '.snow-overlay',
+  canvas: '.snow-canvas',
   config: { amount: 2000, maxParticles: 3000, size: [0.6, 3], color: '#e1e1e1' },
 });
 snow.start();
@@ -80,7 +89,7 @@ snow.start();
 
 Omitted and `undefined` overrides use `defaultConfig`. Counts are floored and negative counts become zero, consistently in constructors and setters. `amount` may exceed 10,000 because it represents density. The actual count is capped separately. The 10,000 ceiling is a preliminary engineering guard, not a profiling result or a guarantee of FPS.
 
-Numbers must be finite and within JavaScript's safe numeric magnitude. Ranges must contain exactly two ordered finite numbers, with a safely representable span; `size` and `fallSpeed` endpoints must be nonnegative. `dprCap` must be positive, booleans must be booleans, and color must be a string. Invalid inputs throw `TypeError` or `RangeError` before changing the instance configuration. Canvas handles CSS color syntax; invalid CSS colors follow browser Canvas behavior. Missing/wrong elements and unavailable 2D contexts also throw.
+Numbers must be finite and within JavaScript's safe numeric magnitude. Ranges must contain exactly two ordered finite numbers, with a safely representable span; `size` and `fallSpeed` endpoints must be nonnegative. `dprCap` must be positive, booleans must be booleans, and color must be a string. Invalid inputs throw `TypeError` or `RangeError` before changing the instance configuration. Canvas handles CSS color syntax; invalid CSS colors follow browser Canvas behavior. Missing/wrong elements and unavailable 2D contexts also throw. Invalid CSS selector syntax throws `SyntaxError` unless the string matches an exact id.
 
 Each instance copies all four ranges. Mutating input ranges or exported `defaultConfig` later cannot alter existing instances. Editing valid defaults still affects future instances.
 
@@ -120,15 +129,15 @@ export function Snow() {
     snow.start();
     return () => snow.destroy();
   }, []);
-  return <div ref={wrap} className="snow-wrap"><canvas ref={canvas} aria-hidden="true" /></div>;
+  return <div ref={wrap} className="snow-overlay"><canvas ref={canvas} className="snow-canvas" aria-hidden="true" /></div>;
 }
 ```
 
-Give `.snow-wrap` and its canvas the sizing/overlay CSS from Quick start. Create a fresh instance inside every effect setup.
+Use the `.snow-overlay` and `.snow-canvas` CSS from Quick start. Create a fresh instance inside every effect setup.
 
 ```vue
 <template>
-  <div ref="wrap" class="snow-wrap"><canvas ref="canvas" aria-hidden="true" /></div>
+  <div ref="wrap" class="snow-overlay"><canvas ref="canvas" class="snow-canvas" aria-hidden="true" /></div>
 </template>
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';

@@ -102,8 +102,11 @@ const normalizeConfig = (input: SnowConfigInput = {}): SnowConfig => {
   return config;
 };
 
-const resolveElement = <T extends HTMLElement>(elOrId: T | string, kind: string): T => {
-  const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+const resolveElement = <T extends HTMLElement>(element: T | string, kind: string): T => {
+  const el =
+    typeof element === 'string'
+      ? (document.getElementById(element) ?? document.querySelector(element))
+      : element;
   const view = el?.ownerDocument?.defaultView;
   const Constructor = kind === 'Canvas' ? view?.HTMLCanvasElement : view?.HTMLElement;
   if (!Constructor || !(el instanceof Constructor)) {

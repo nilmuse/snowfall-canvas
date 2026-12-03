@@ -160,6 +160,44 @@ test('ranges validate and instance snapshots isolate all input/default ranges', 
   signed.destroy();
 });
 
+test('element lookup accepts selectors and preserves exact ids with priority', (t) => {
+  const env = dom(t);
+  const ids = new Map([
+    ['123:snow', env.canvas],
+    ['snow overlay', env.container],
+    ['.snow-canvas', env.canvas],
+  ]);
+  const selectors = new Map([
+    ['#snow', env.canvas],
+    ['#snow-wrap', env.container],
+    ['.snow-overlay .snow-canvas', env.canvas],
+    ['.snow-overlay', env.container],
+    ['.snow-canvas', env.container],
+  ]);
+  env.document.getElementById = (id) => ids.get(id) ?? null;
+  env.document.querySelector = (selector) => selectors.get(selector) ?? null;
+  for (const [canvas, container] of [
+    ['123:snow', 'snow overlay'],
+    ['#snow', '#snow-wrap'],
+    ['.snow-overlay .snow-canvas', '.snow-overlay'],
+    ['.snow-canvas', '.snow-overlay'],
+  ]) {
+    const snow = new SnowfallCanvas({ canvas, container });
+    assert.equal(snow.canvas, env.canvas);
+    assert.equal(snow.container, env.container);
+    snow.destroy();
+  }
+  assert.throws(
+    () => new SnowfallCanvas({ canvas: '.missing', container: '.snow-overlay' }),
+    TypeError,
+  );
+  assert.throws(() => new SnowfallCanvas({ canvas: '#snow', container: '.missing' }), TypeError);
+  assert.throws(
+    () => new SnowfallCanvas({ canvas: '.snow-overlay', container: '.snow-overlay' }),
+    TypeError,
+  );
+});
+
 test('invalid DOM elements and missing context fail clearly', (t) => {
   const env = dom(t);
   assert.throws(

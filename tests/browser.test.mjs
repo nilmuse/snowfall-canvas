@@ -19,11 +19,43 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
         window.SnowfallCanvas = SnowfallCanvas;
         URL.revokeObjectURL(url);
         const container = document.createElement('div');
+        container.id = 'snow-wrap';
+        container.className = 'snow-overlay';
         container.style.cssText = 'width:100px;height:100px';
         const canvas = document.createElement('canvas');
+        canvas.id = 'snow';
+        canvas.className = 'snow-canvas';
         container.append(canvas);
+        const secondCanvas = document.createElement('canvas');
+        secondCanvas.className = 'snow-canvas';
+        container.append(secondCanvas);
         document.body.append(container);
-        const snow = new SnowfallCanvas({ canvas, container, config: { amount: 0 } });
+        const lookups = [];
+        for (const [canvasOption, containerOption] of [
+          ['snow', 'snow-wrap'],
+          ['#snow', '#snow-wrap'],
+          ['.snow-overlay > canvas.snow-canvas', 'div.snow-overlay'],
+        ]) {
+          const instance = new SnowfallCanvas({ canvas: canvasOption, container: containerOption });
+          lookups.push(instance.canvas === canvas && instance.container === container);
+          instance.destroy();
+        }
+        const invalidSelectors = [];
+        for (const options of [
+          { canvas: '[', container },
+          { canvas, container: '[' },
+        ]) {
+          try {
+            new SnowfallCanvas(options);
+          } catch (error) {
+            invalidSelectors.push(error.name);
+          }
+        }
+        const snow = new SnowfallCanvas({
+          canvas: '.snow-canvas',
+          container: '.snow-overlay',
+          config: { amount: 0 },
+        });
         snow.init();
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#f00';
@@ -69,6 +101,8 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
           resized,
           destroyedSize,
           rejected,
+          lookups,
+          invalidSelectors,
           dpr: 1,
         };
       }, source);
@@ -78,6 +112,8 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       assert.equal(result.resized, Math.floor(120 * result.dpr));
       assert.equal(result.destroyedSize, result.resized);
       assert.equal(result.rejected, true);
+      assert.deepEqual(result.lookups, [true, true, true]);
+      assert.deepEqual(result.invalidSelectors, ['SyntaxError', 'SyntaxError']);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       assert.equal(
         await page.evaluate(() => {

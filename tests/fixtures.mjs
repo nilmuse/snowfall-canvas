@@ -27,6 +27,7 @@ export function dom(t, { observer = true } = {}) {
     visibilityState: 'visible',
     defaultView: window,
     getElementById: () => null,
+    querySelector: () => null,
   };
   class HTMLElement {
     constructor() {
