@@ -8,10 +8,8 @@ Canvas 2D snowfall for decorative overlays on an existing canvas, without runtim
 ## Installation
 
 ```bash
-npm install snowfall-canvas@dev
+npm install snowfall-canvas
 ```
-
-Development prerelease `3.1.0-dev.1` uses the `dev` channel; `latest` remains stable.
 
 ## Quick start
 

@@ -1,7 +1,7 @@
 {
   "name": "snowfall-canvas",
-  "version": "3.1.0-dev.1",
-  "description": "SnowfallCanvas is a high-performance snowfall animation for any HTMLCanvasElement with automatic DPR and performance adaptation.",
+  "version": "4.0.0",
+  "description": "Canvas snowfall animation for websites and apps, with configurable snowflakes for Christmas, New Year, and winter backgrounds.",
   "author": "Maxim <m@nilmuse.com>",
   "license": "MIT",
   "repository": {
@@ -67,20 +67,23 @@
     "typescript": "6.0.3"
   },
   "keywords": [
-    "typescript",
-    "canvas",
     "snow",
     "snowfall",
+    "snowflakes",
+    "falling-snow",
+    "snow-effect",
+    "christmas",
+    "xmas",
+    "new-year",
+    "winter",
+    "holiday",
+    "canvas",
+    "html5-canvas",
     "animation",
     "particles",
-    "winter",
     "background",
-    "html5-canvas",
-    "browser",
-    "ui",
-    "effect",
-    "performance",
-    "dpr",
-    "visual"
+    "overlay",
+    "javascript",
+    "typescript"
   ]
 }
