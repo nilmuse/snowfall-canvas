@@ -4,12 +4,12 @@ A compact Canvas 2D snowfall for an existing canvas. No runtime dependencies, in
 
 [![npm](https://img.shields.io/npm/v/snowfall-canvas.svg)](https://www.npmjs.com/package/snowfall-canvas)
 
-Changes on this branch are unreleased. A version bump and npm release are separate from this work.
+Development prerelease: `3.1.0-dev.0` uses the npm `dev` channel. The `latest` channel remains stable.
 
 ## Quick start
 
 ```sh
-npm install snowfall-canvas
+npm install snowfall-canvas@dev
 ```
 
 ```html
