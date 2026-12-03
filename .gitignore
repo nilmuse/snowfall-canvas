@@ -27,3 +27,7 @@ AUDIT.md
 HANDOFF.md
 PROGRESS.md
 CHANGELOG.md
+
+# Local development materials
+/benchmarks/
+/examples/

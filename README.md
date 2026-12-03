@@ -97,7 +97,7 @@ Effective DPR is capped by device DPR, `dprCap`, adaptive quality, and buffer li
 
 With adaptation enabled, an exponential average of frame intervals above 22 ms can lower DPR toward 1.25 and particle count by 25%, at most once per 1.5 seconds. Counts already below 200 are preserved. Frame intervals reflect the display and surrounding page too; disable adaptation on intentionally low-refresh displays or for comparisons. Reductions persist through resize and setters for the instance's lifetime. There is no automatic quality recovery; recreate the instance to reset it.
 
-Motion uses elapsed time clamped to 50 ms: very slow frames slow the simulation rather than causing large jumps. Particle arrays retain capacity across reductions (at most 320,000 bytes for eight arrays at the ceiling) and are released on destruction. [Measurements and limitations](benchmarks/README.md) describe the measured cost and size without promising device-independent FPS.
+Motion uses elapsed time clamped to 50 ms: very slow frames slow the simulation rather than causing large jumps. Particle arrays retain capacity across reductions (at most 320,000 bytes for eight arrays at the ceiling) and are released on destruction.
 
 ## Frameworks and SSR
 
@@ -144,21 +144,13 @@ onBeforeUnmount(() => snow?.destroy());
 
 These examples show lifecycle integration, not a framework support matrix. No React/Vue runtime dependency or wrapper package is needed.
 
-## Playground and development
+## Development
 
 ```sh
 npm ci
-npm run demo
-# Open http://127.0.0.1:4173
-```
-
-The local [playground](examples/index.html) imports the actual built ESM module, with density/size/speed/color controls, pause/resume, reset, and config copying. It works without a bundler or CDN; applying configuration recreates the instance. Its server exposes only the demo assets and built module.
-
-```sh
 npm run verify       # lint, types, build, Node tests, publint, attw, installed tarball consumers
 npx playwright install chromium firefox webkit
 npm run test:browser # Chromium; BROWSERS=chromium,firefox,webkit for all engines
-npm run benchmark   # build first; same real-canvas workload before/after
 ```
 
 Development CI uses Node 22/24/26 and Linux Chromium/Firefox/WebKit. Runtime metadata keeps Node ≥20.19 for import compatibility; Node 20 is EOL and is not a development target. Locally, Chromium 151 and WebKit 26.5 were exercised on Windows. The cached Firefox executable failed to launch on this host; Linux CI supplies its check. Safari/iOS, physical mobile devices, prolonged heap/GPU profiling, and framework runtimes are not covered by these tests. Required browser features are Canvas 2D, animation frames, and modern JavaScript; observers have the fallbacks described above.

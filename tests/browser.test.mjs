@@ -7,58 +7,6 @@ const source = readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8'
 const browsers = { chromium, firefox, webkit };
 
 for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
-  test(`playground uses real renderer and working controls (${name})`, async () => {
-    const browser = await browsers[name].launch({
-      channel: process.env.BROWSER_CHANNEL || undefined,
-    });
-    try {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      const assets = {
-        '/': [
-          'text/html',
-          readFileSync(new URL('../examples/index.html', import.meta.url), 'utf8'),
-        ],
-        '/examples/demo.js': [
-          'text/javascript',
-          readFileSync(new URL('../examples/demo.js', import.meta.url), 'utf8'),
-        ],
-        '/dist/index.js': ['text/javascript', source],
-      };
-      const errors = [];
-      page.on('pageerror', (error) => errors.push(error.message));
-      await page.route('http://snowfall.test/**', (route) => {
-        const asset = assets[new URL(route.request().url()).pathname];
-        return route.fulfill(asset ? { contentType: asset[0], body: asset[1] } : { status: 404 });
-      });
-      await page.goto('http://snowfall.test/');
-      await page.waitForFunction(() =>
-        document.querySelector('#config').textContent.includes('1500'),
-      );
-      await page.locator('#pause').click();
-      assert.equal(await page.locator('#pause').textContent(), 'Resume');
-      await page.locator('[name=amount]').fill('2000');
-      await page.locator('button[type=submit]').click();
-      assert.match(await page.locator('#config').textContent(), /2000/);
-      await page.locator('#defaults').click();
-      assert.equal(await page.locator('[name=amount]').inputValue(), '1500');
-      assert.equal(await page.locator('#pause').textContent(), 'Pause');
-      await page.waitForFunction(() => {
-        const canvas = document.querySelector('canvas');
-        return (
-          canvas.width > 300 &&
-          canvas
-            .getContext('2d')
-            .getImageData(0, 0, canvas.width, canvas.height)
-            .data.some((value, index) => index % 4 === 3 && value > 0)
-        );
-      });
-      if (process.env.DEMO_SCREENSHOT && name === 'chromium')
-        await page.screenshot({ path: process.env.DEMO_SCREENSHOT });
-      assert.deepEqual(errors, []);
-    } finally {
-      await browser.close();
-    }
-  });
   test(`real canvas lifecycle and resize (${name})`, async () => {
     const browser = await browsers[name].launch({
       channel: process.env.BROWSER_CHANNEL || undefined,
@@ -146,6 +94,13 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       );
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.waitForFunction(() => window.snow.running);
+      await page.waitForFunction(() => {
+        const canvas = window.snow.canvas;
+        return canvas
+          .getContext('2d')
+          .getImageData(0, 0, canvas.width, canvas.height)
+          .data.some((value, index) => index % 4 === 3 && value > 0);
+      });
       const contextLoss = await page.evaluate(() => {
         const event = new Event('contextlost', { cancelable: true });
         const dispatched = window.snow.canvas.dispatchEvent(event);
