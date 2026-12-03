@@ -29,7 +29,7 @@ export const defaultConfig: SnowConfig = {
   fallSpeed: [40, 80],
   amplitude: [20, 45],
   color: 'rgb(225,225,225)',
-  dprCap: 2,
+  dprCap: 1,
   adaptivePerformance: true,
   respectReducedMotion: true,
 };

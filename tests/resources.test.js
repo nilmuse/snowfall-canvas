@@ -9,10 +9,24 @@ const create = (env, config) => {
   return snow;
 };
 
+test('default DPR cap preserves buffer size and density across display DPRs', (t) => {
+  const env = dom(t);
+  for (const dpr of [1, 1.25, 2, 3]) {
+    env.window.devicePixelRatio = dpr;
+    const snow = create(env);
+    snow.init();
+    assert.deepEqual(
+      [snow.dpr, env.canvas.width, env.canvas.height, snow.particleCount],
+      [1, 1920, 1080, 1500],
+    );
+    snow.destroy();
+  }
+});
+
 test('adaptive budget persists through actual resize and setters, without reseeding', (t) => {
   const env = dom(t);
   env.window.devicePixelRatio = 2;
-  const snow = create(env);
+  const snow = create(env, { dprCap: 2 });
   snow.init();
   const positions = snow.posY.slice();
   snow.frameTimeAvg = 30;
@@ -49,7 +63,7 @@ test('adaptation can be disabled and never raises a small count or DPR', (t) => 
 test('adaptation never grows a small count when reducing DPR', (t) => {
   const env = dom(t);
   env.window.devicePixelRatio = 2;
-  const snow = create(env, { amount: 100 });
+  const snow = create(env, { amount: 100, dprCap: 2 });
   snow.init();
   assert.equal(snow.particleCount, 50);
   const positions = snow.posY.slice();
@@ -147,7 +161,7 @@ test('zero dimensions and zero count suspend without losing intent; manual stop 
 test('physical buffer guards include huge, narrow and high-DPR containers', (t) => {
   const env = dom(t);
   env.window.devicePixelRatio = 8;
-  const snow = create(env, { amount: Number.MAX_SAFE_INTEGER, maxParticles: 10000 });
+  const snow = create(env, { amount: Number.MAX_SAFE_INTEGER, maxParticles: 10000, dprCap: 2 });
   for (const [width, height] of [
     [3840, 2160],
     [1e8, 1],
@@ -181,7 +195,7 @@ test('DPR query is rearmed and all event listeners are removed on destroy', (t) 
     queries.push(query);
     return query;
   };
-  const snow = create(env);
+  const snow = create(env, { dprCap: 2 });
   snow.start();
   env.window.devicePixelRatio = 1.5;
   queries[0].fn();

@@ -12,7 +12,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
       channel: process.env.BROWSER_CHANNEL || undefined,
     });
     try {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ deviceScaleFactor: 2 });
       const result = await page.evaluate(async (source) => {
         const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
         const { SnowfallCanvas } = await import(url);
@@ -69,7 +69,7 @@ for (const name of (process.env.BROWSERS || 'chromium').split(',')) {
           resized,
           destroyedSize,
           rejected,
-          dpr: Math.min(devicePixelRatio, 2),
+          dpr: 1,
         };
       }, source);
       assert.deepEqual(result.before, [255, 0, 0, 255]);

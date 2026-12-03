@@ -218,7 +218,7 @@ test('DPR-only change restores transform even with identical physical buffer', (
 test('same resize after adaptation preserves reduced count and positions', (t) => {
   const env = dom(t);
   env.window.devicePixelRatio = 2;
-  const snow = create(env);
+  const snow = create(env, { dprCap: 2 });
   env.cleanup.push(() => snow.destroy());
   snow.init();
   snow.frameTimeAvg = 30;

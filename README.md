@@ -1,16 +1,19 @@
 # snowfall-canvas
 
-A compact Canvas 2D snowfall for an existing canvas. No runtime dependencies, injected DOM, or styles. Small flakes use squares; larger foreground flakes use circles, with softly correlated size and fall speed.
+Canvas 2D snowfall for decorative overlays on an existing canvas, without runtime dependencies or injected markup and styles.
 
-[![npm](https://img.shields.io/npm/v/snowfall-canvas.svg)](https://www.npmjs.com/package/snowfall-canvas)
+[![npm](https://img.shields.io/npm/v/snowfall-canvas.svg?colorB=brightgreen)](https://www.npmjs.com/package/snowfall-canvas)
+[![NPM Downloads](https://img.shields.io/npm/dm/snowfall-canvas.svg?style=flat)](https://www.npmjs.com/package/snowfall-canvas)
 
-Development prerelease: `3.1.0-dev.0` uses the npm `dev` channel. The `latest` channel remains stable.
+## Installation
 
-## Quick start
-
-```sh
+```bash
 npm install snowfall-canvas@dev
 ```
+
+Development prerelease `3.1.0-dev.1` uses the `dev` channel; `latest` remains stable.
+
+## Quick start
 
 ```html
 <div id="snow-wrap"><canvas id="snow" aria-hidden="true"></canvas></div>
@@ -33,15 +36,25 @@ snow.start(); // initializes lazily
 
 Give the container a nonzero size and make the canvas cover it. Use a contrasting page background to see the snow. Decorative overlays should use `aria-hidden="true"` and `pointer-events: none`.
 
-## Configuration
+Small flakes use squares; larger foreground flakes use circles, with softly correlated size and fall speed.
+
+## API
 
 `SnowfallCanvas`, mutable `defaultConfig`, and the types `SnowConfig`, `SnowConfigInput`, `SnowfallCanvasOptions`, and `Range` are exported. Both ESM and CommonJS are supported.
 
-| Constructor option | Type | Meaning |
-| --- | --- | --- |
-| `canvas` | `HTMLCanvasElement` or string | Dedicated canvas, or its DOM id without `#`. |
-| `container` | `HTMLElement` or string | Element whose client size defines the drawing area. |
-| `config` | `SnowConfigInput` | Optional overrides below. |
+### Constructor
+
+`new SnowfallCanvas(options)` creates an instance. Rendering starts when you call `start()`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `canvas` | `HTMLCanvasElement \| string` | Required | Dedicated canvas, or its DOM id without `#`. |
+| `container` | `HTMLElement \| string` | Required | Element whose client size defines the drawing area. |
+| `config` | `SnowConfigInput` | `undefined` | Optional overrides below. |
+
+### Configuration
+
+To customize the elements from Quick start, replace the constructor and start call with:
 
 ```ts
 const snow = new SnowfallCanvas({
@@ -52,18 +65,20 @@ const snow = new SnowfallCanvas({
 snow.start();
 ```
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `amount` | `1500` | Density at 1920×1080 CSS pixels and DPR 1. |
-| `maxParticles` | `2500` | Maximum active particles; normalized values above 10,000 throw `RangeError`. |
-| `size` | `[0.6, 3]` | Flake diameter/side range in CSS px. |
-| `swingSpeed` | `[0.2, 0.8]` | Horizontal oscillation speed in radians/s; either sign is allowed. |
-| `fallSpeed` | `[40, 80]` | Downward speed in CSS px/s. |
-| `amplitude` | `[20, 45]` | Horizontal oscillation amplitude in CSS px; either sign is allowed. |
-| `color` | `'rgb(225,225,225)'` | Canvas `fillStyle` string, including alpha if desired. |
-| `dprCap` | `2` | Positive upper limit on effective DPR; values below 1 are allowed. |
-| `adaptivePerformance` | `true` | Reduce quality when frame intervals remain slow; set false for fixed quality. |
-| `respectReducedMotion` | `true` | Suspend for `prefers-reduced-motion: reduce`, including live changes. |
+`Range` is a readonly `[min, max]` pair of numbers.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `amount` | `number` | `1500` | Density at 1920×1080 CSS pixels and DPR 1. |
+| `maxParticles` | `number` | `2500` | Maximum active particles; normalized values above 10,000 throw `RangeError`. |
+| `size` | `Range` | `[0.6, 3]` | Flake diameter/side range in CSS px. |
+| `swingSpeed` | `Range` | `[0.2, 0.8]` | Horizontal oscillation speed in radians/s; either sign is allowed. |
+| `fallSpeed` | `Range` | `[40, 80]` | Downward speed in CSS px/s. |
+| `amplitude` | `Range` | `[20, 45]` | Horizontal oscillation amplitude in CSS px; either sign is allowed. |
+| `color` | `string` | `'rgb(225,225,225)'` | Canvas `fillStyle` string, including alpha if desired. |
+| `dprCap` | `number` | `1` | Positive upper limit on effective DPR; values below 1 are allowed. |
+| `adaptivePerformance` | `boolean` | `true` | Reduce quality when frame intervals remain slow; set false for fixed quality. |
+| `respectReducedMotion` | `boolean` | `true` | Suspend for `prefers-reduced-motion: reduce`, including live changes. |
 
 Omitted and `undefined` overrides use `defaultConfig`. Counts are floored and negative counts become zero, consistently in constructors and setters. `amount` may exceed 10,000 because it represents density. The actual count is capped separately. The 10,000 ceiling is a preliminary engineering guard, not a profiling result or a guarantee of FPS.
 
@@ -71,33 +86,23 @@ Numbers must be finite and within JavaScript's safe numeric magnitude. Ranges mu
 
 Each instance copies all four ranges. Mutating input ranges or exported `defaultConfig` later cannot alter existing instances. Editing valid defaults still affects future instances.
 
-## Lifecycle and resizing
+### Methods and resizing
 
 | Method | Behavior |
 | --- | --- |
-| `init()` | Read size and attach observers/listeners once. Optional before `start()`. |
-| `start()` | Initialize if necessary and request animation. Automatic pause reasons still apply. |
-| `stop()` | Clear the run request and cancel rendering, preserving the last frame. |
-| `destroy()` | Stop, remove subscriptions, cancel queued work, and release particle arrays. Terminal: every subsequent public method does nothing. |
-| `requestResize()` | Coalesce size checks on the next animation frame. |
-| `setAmount(number)` | Update density, keeping surviving particles and the current quality budget. |
-| `setMaxParticles(number)` | Update the particle cap using the same normalization as construction. |
+| `init(): void` | Read size and attach observers/listeners once. Optional before `start()`. |
+| `start(): void` | Initialize if necessary and request animation. Automatic pause reasons still apply. |
+| `stop(): void` | Clear the run request and cancel rendering, preserving the last frame. |
+| `destroy(): void` | Stop, remove subscriptions, cancel queued work, and release particle arrays. Terminal: every subsequent public method does nothing. |
+| `requestResize(): void` | Coalesce size checks on the next animation frame. |
+| `setAmount(amount: number): void` | Update density, keeping surviving particles and the current quality budget. |
+| `setMaxParticles(maxParticles: number): void` | Update the particle cap using the same normalization as construction. |
 
-Repeated lifecycle calls are safe. Hidden tabs, zero size/count, reduced motion, offscreen containers, and lost 2D contexts suspend rendering while preserving the run request. Rendering resumes only when every pause reason clears. A manual `stop()` always wins. Offscreen detection uses `IntersectionObserver` when available; without it the other pause reasons still work. Context restoration reapplies the transform and resumes eligible instances.
+Repeated lifecycle calls are safe. Hidden tabs, zero size/count, reduced motion (when `respectReducedMotion` is enabled), offscreen containers, and lost 2D contexts suspend rendering while preserving the run request. Rendering resumes only when every pause reason clears. A manual `stop()` always wins. Offscreen detection uses `IntersectionObserver` when available; without it the other pause reasons still work. Context restoration reapplies the transform and resumes eligible instances.
 
 An unchanged resize preserves the buffer and particle state. A real buffer resize can clear a stopped image without restarting it. Surviving positions scale with layout size; changing DPR alone preserves logical positions. Setting count to zero explicitly clears the image. Resizing uses `ResizeObserver` plus window/DPR changes; without it, window resize and `requestResize()` remain available.
 
 The library exclusively owns the supplied canvas buffer and its 2D state. Do not share it with another renderer. Multiple instances need separate canvases. `destroy()` leaves the last image; removing the canvas or clearing it yourself is the owner's choice.
-
-## Density, quality, and limits
-
-Nominal count is `floor(amount × width × height / (1920 × 1080) / effectiveDpr)`, bounded by `maxParticles` and any adaptive budget. CSS dimensions determine density; buffer dimensions determine resolution.
-
-Effective DPR is capped by device DPR, `dprCap`, adaptive quality, and buffer limits: 16,777,216 pixels and 8,192 pixels per side. Large containers may therefore render below DPR 1. These are protective engineering limits, not universal browser allocation guarantees. A single RGBA buffer at the area limit is about 64 MiB; browser/GPU memory can be higher.
-
-With adaptation enabled, an exponential average of frame intervals above 22 ms can lower DPR toward 1.25 and particle count by 25%, at most once per 1.5 seconds. Counts already below 200 are preserved. Frame intervals reflect the display and surrounding page too; disable adaptation on intentionally low-refresh displays or for comparisons. Reductions persist through resize and setters for the instance's lifetime. There is no automatic quality recovery; recreate the instance to reset it.
-
-Motion uses elapsed time clamped to 50 ms: very slow frames slow the simulation rather than causing large jumps. Particle arrays retain capacity across reductions (at most 320,000 bytes for eight arrays at the ceiling) and are released on destruction.
 
 ## Frameworks and SSR
 
@@ -144,18 +149,23 @@ onBeforeUnmount(() => snow?.destroy());
 
 These examples show lifecycle integration, not a framework support matrix. No React/Vue runtime dependency or wrapper package is needed.
 
-## Development
+## Density, quality, and limits
 
-```sh
-npm ci
-npm run verify       # lint, types, build, Node tests, publint, attw, installed tarball consumers
-npx playwright install chromium firefox webkit
-npm run test:browser # Chromium; BROWSERS=chromium,firefox,webkit for all engines
-```
+Nominal count is `floor(amount × width × height / (1920 × 1080) / effectiveDpr)`, bounded by `maxParticles` and any adaptive budget. CSS dimensions determine density; buffer dimensions determine resolution.
 
-Development CI uses Node 22/24/26 and Linux Chromium/Firefox/WebKit. Runtime metadata keeps Node ≥20.19 for import compatibility; Node 20 is EOL and is not a development target. Locally, Chromium 151 and WebKit 26.5 were exercised on Windows. The cached Firefox executable failed to launch on this host; Linux CI supplies its check. Safari/iOS, physical mobile devices, prolonged heap/GPU profiling, and framework runtimes are not covered by these tests. Required browser features are Canvas 2D, animation frames, and modern JavaScript; observers have the fallbacks described above.
+By default, `dprCap: 1` keeps buffer resolution and nominal density independent of display DPR within the buffer limits below. Set `dprCap` to `1.25` or `2` explicitly for higher resolution on high-DPR displays; this also reduces nominal particle count.
 
-The release workflow uses pinned npm 11.16.0 and verifies once before publishing with provenance. Keep the version/release decision separate. There are no runtime dependencies; a 5 KiB ESM gzip regression limit is checked in tests.
+Device DPR is normalized to at least `1`, then capped by `dprCap`, adaptive quality, and buffer limits: 16,777,216 pixels and 8,192 pixels per side. Large containers may therefore render below DPR 1. These are protective engineering limits, not universal browser allocation guarantees. A single RGBA buffer at the area limit is about 64 MiB; browser/GPU memory can be higher.
+
+With adaptation enabled, an exponential average of frame intervals above 22 ms can lower DPR to `1.25` when currently higher and reduce particle count by about 25%, with a floor of 200. Counts already below 200 are preserved. Adjustments happen at most once per 1.5 seconds. Frame intervals reflect the display and surrounding page too; disable adaptation on intentionally low-refresh displays or for comparisons. Reductions persist through resize and setters for the instance's lifetime. There is no automatic quality recovery; recreate the instance to reset it.
+
+Motion uses elapsed time clamped to 50 ms: very slow frames slow the simulation rather than causing large jumps.
+
+## Browser support
+
+Rendering requires Canvas 2D, animation frames, modern JavaScript, and a browser DOM. Observers have the fallbacks described above. Server-side imports require Node.js ≥20.19.
+
+Automated browser checks cover Chromium, Firefox, and WebKit. Specific Safari/iOS versions, physical mobile devices, and framework runtimes are not covered by those checks.
 
 ## License
 
