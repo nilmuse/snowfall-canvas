@@ -1,8 +1,8 @@
 {
   "name": "snowfall-canvas",
-  "version": "4.1.0",
-  "description": "Canvas snowfall animation for websites and apps, with configurable snowflakes for Christmas, New Year, and winter backgrounds.",
-  "author": "Maxim <m@nilmuse.com>",
+  "version": "4.1.1",
+  "description": "Configurable Canvas 2D snowfall animation for winter backgrounds and holiday overlays.",
+  "author": "Max Gordeev <m@nilmuse.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -69,21 +69,14 @@
   "keywords": [
     "snow",
     "snowfall",
-    "snowflakes",
     "falling-snow",
+    "snowflakes",
     "snow-effect",
-    "christmas",
-    "xmas",
-    "new-year",
-    "winter",
-    "holiday",
     "canvas",
-    "html5-canvas",
-    "animation",
+    "canvas-animation",
     "particles",
-    "background",
-    "overlay",
-    "javascript",
-    "typescript"
+    "christmas",
+    "winter",
+    "animated-background"
   ]
 }
