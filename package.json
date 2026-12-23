@@ -1,8 +1,8 @@
 {
   "name": "snowfall-canvas",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "Configurable Canvas 2D snowfall animation for winter backgrounds and holiday overlays.",
-  "author": "Max Gordeev <m@nilmuse.com>",
+  "author": "Max Efremov <m@nilmuse.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
